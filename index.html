@@ -138,6 +138,11 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .libbox h2 span{font-size:12px;color:var(--muted);font-weight:400}
 #sharedList,#trashList{max-height:40vh;overflow:auto;padding:4px 6px}
 /* 관리자 인증 딱지 (파란 체크) */
+.gradebox{font-size:13px;line-height:1.6;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+.gradebox ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
+.gradebox li.on{color:var(--text)}
+.gradebox i{font-style:normal;color:var(--muted)}
+.gbadge{display:inline-block;margin-left:4px;padding:0 5px;border-radius:5px;font-size:10px;font-weight:700;line-height:15px;vertical-align:1px;color:var(--gc);border:1px solid var(--gc);letter-spacing:.02em}
 .vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:3px;flex:none}
 .who{white-space:nowrap}
 #savedList{max-height:46vh;overflow:auto;padding:4px 6px}
@@ -163,6 +168,42 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .abody .btn.primary{padding:10px;font-size:15px}
 .amsg{min-height:18px;font-size:13px;color:#ff9a85}
 .amsg.ok{color:#7fd19b}
+.copyr{margin:0 0 10px;padding:9px 12px;border-radius:9px;background:rgba(229,103,74,.12);border:1px solid #7a3a2e;color:#ffb3a3;font-size:12.5px;line-height:1.55;text-align:left}
+.agree{flex-direction:row!important;align-items:flex-start;gap:8px!important;font-size:12.5px!important;color:var(--text)!important;line-height:1.5}
+.agree input{width:16px;height:16px;margin-top:2px;flex:none}
+/* 로그인해야 쓸 수 있게: 로그인 창이 화면 전체를 가리고 닫기가 없다 */
+#auth.gate{background:var(--bg);z-index:20}
+#auth.gate #authClose{display:none}
+#auth .gatebrand{display:none;text-align:center;padding:18px 0 0;font-weight:700;font-size:18px}
+#auth.gate .gatebrand{display:block}
+/* 악보 만들기 */
+#maker{position:fixed;inset:0;z-index:12;background:var(--bg);display:flex;flex-direction:column}
+.mkbar,.mktools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.mkbar b{margin-right:6px}
+#mkTitle{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;width:200px}
+#mkBpm{width:64px}
+.mktools .btn{padding:5px 9px}
+.mktools .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.mktools .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.mktools .tip{font-size:12px;color:var(--muted);margin-left:4px}
+.mkwrap{flex:1;overflow:auto;padding:14px}
+.mkcanv{position:relative;max-width:1250px;margin:0 auto;background:#fff;border-radius:4px;box-shadow:0 4px 24px rgba(0,0,0,.45)}
+.mkcanv canvas{display:block;width:100%;height:auto}
+#mkOver{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+/* 가상 드럼 */
+#kit{position:fixed;left:12px;bottom:46px;z-index:13;width:min(360px,calc(100vw - 24px));background:rgba(28,26,23,.95);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.kithead{display:flex;align-items:center;gap:8px;padding:6px 8px 4px 12px}
+.kithead b{white-space:nowrap}
+.kithead .lbl{flex:1;font-size:11px;line-height:1.35}
+#kitSvg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none}
+#kitSvg .pc{cursor:pointer}
+#kitSvg .drum circle{fill:#3b362f;stroke:#8a7f70;stroke-width:3}
+#kitSvg .drum circle.in{fill:#2a2622;stroke:#6b6257}
+#kitSvg .cym ellipse{fill:#a98a35;stroke:#d8b85a;stroke-width:2}
+#kitSvg .pedal rect{fill:#3b362f;stroke:#8a7f70;stroke-width:2}
+#kitSvg text{fill:#efe9df;font-size:11px;text-anchor:middle;pointer-events:none;font-family:"Noto Sans KR",sans-serif}
+#kitSvg .pc.hit circle,#kitSvg .pc.hit ellipse,#kitSvg .pc.hit rect{fill:var(--accent);stroke:#fff;filter:drop-shadow(0 0 8px #f2a93b)}
+#kitSvg .pc.hit text{fill:#2a1c06;font-weight:700}
 /* 관리자 계정 전환 중 띠 */
 #imperBar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:6px 12px;background:#123a5c;color:#bfe1ff;border-bottom:1px solid #1d5a8a;font-size:13px}
 #imperBar .btn{padding:4px 10px;font-size:12px}
@@ -242,6 +283,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn save hide" id="saveBtn" title="지금 악보와 마디 편집·BPM을 저장">💾 저장</button>
     <button class="btn hide" id="shareBtn" title="지금 악보를 공유 폴더에 올려서 모든 사람이 볼 수 있게">📤 공유</button>
     <label class="btn" for="file">악보 열기</label>
+    <button class="btn" id="makeBtn" title="오선에 음표를 직접 놓아 악보 만들기">✏️ 악보 만들기</button>
     <input id="file" type="file" accept="application/pdf,image/*" multiple hidden>
   </div>
   <div class="grp">
@@ -270,6 +312,14 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <option value="page1">한 페이지</option>
       <option value="page2">두 페이지</option>
     </select>
+    <select id="instSel" title="한 줄에 여러 악기(단)가 있을 때 어느 단을 따라갈지">
+      <option value="auto">악기: 자동 (드럼 줄)</option>
+      <option value="0">악기: 1번째 단</option>
+      <option value="1">악기: 2번째 단</option>
+      <option value="2">악기: 3번째 단</option>
+      <option value="3">악기: 4번째 단</option>
+      <option value="last">악기: 맨 아래 단</option>
+    </select>
     <span id="lookWrap" class="lbl">미리 넘김
       <select id="look"><option value="0">0박</option><option value="1">1박</option><option value="2">2박</option><option value="4">4박</option><option value="8">8박</option></select>
     </span>
@@ -278,7 +328,9 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="editBtn" title="인식된 마디선 확인·수정">마디 편집</button>
     <button class="btn sq" id="fsBtn" title="전체 화면">⛶</button>
     <button class="btn" id="rotBtn" title="화면 방향 바꾸기 (세로 → 가로 오른쪽 → 가로 왼쪽)">▯ 세로</button>
-    <button class="btn" id="nextBtn" title="오른쪽 아래에 다음 마디를 보여 주기">다음 마디</button>
+    <button class="btn" id="nextBtn" title="오른쪽 아래에 다음 줄의 첫 마디를 미리 보여 주기">다음 줄</button>
+    <button class="btn" id="kitBtn" title="가상 드럼: 칠 북에 불빛 + 눌러서 직접 치기">🥁 드럼</button>
+    <button class="btn hide" id="noteSndBtn" title="만든 악보의 음표 소리를 같이 들려주기">🔊 악보 소리</button>
   </div>
   <div class="grp">
     <button class="btn" id="acctBtn" title="회원가입·로그인하면 악보가 내 아이디에 저장돼요">👤 로그인 · 회원가입</button>
@@ -335,9 +387,11 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <p>PDF나 사진·스캔 이미지(여러 장 가능)를 여기로 끌어다 놓으면<br>오선과 마디선을 찾아 BPM에 맞춰 자동으로 넘겨 드려요.</p>
       <div class="row">
         <label class="btn primary" for="file">파일 선택</label>
+        <button class="btn primary" id="makeBtn2">✏️ 악보 만들기</button>
         <button class="btn" id="demoBtn">예제 악보</button>
         <button class="btn" id="demoDrum">드럼 예제</button>
       </div>
+      <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하는 것은 금지돼요. 공유 폴더·채팅에 올린 위반 자료는 삭제되고 계정이 정지될 수 있어요.</p>
       <div id="localWarn" class="hide">⚠ 지금은 <b>이 컴퓨터(브라우저)에만</b> 회원·악보가 저장되는 모드예요. 다른 컴퓨터에서도 같은 아이디로 로그인하려면, claude.ai에 로그인한 상태로 <b>claude.ai 게시본 링크</b>를 열고 거기서 가입해 주세요.</div>
       <div id="saved"><h2>💾 저장된 악보 <span id="savedWhere"></span></h2><div id="savedList"><div class="lempty">불러오는 중…</div></div></div>
       <div id="sharedBox" class="libbox"><h2>📂 공유 폴더 <span>누구나 열어 볼 수 있어요</span></h2><div id="sharedList"><div class="lempty">불러오는 중…</div></div></div>
@@ -365,6 +419,46 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 <div id="ytWrap" class="hide"><div class="ythead"><span>노래 영상</span><button id="ytSide" title="반대쪽으로 옮기기">⇆</button></div><div id="ytBox"></div></div>
 <div id="countin"></div>
 <div id="toast"></div>
+<div id="maker" class="hide">
+  <div class="mkbar">
+    <b>✏️ 악보 만들기</b>
+    <input id="mkTitle" placeholder="제목" maxlength="40">
+    <select id="mkInst"><option value="drum">드럼</option><option value="treble">높은음자리표 (멜로디·기타·보컬)</option><option value="bass">낮은음자리표 (베이스)</option></select>
+    <select id="mkBeats"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option></select>
+    <span class="lbl">♩=</span><input id="mkBpm" type="number" min="30" max="300" step="1">
+    <button class="btn" id="mkPlay">▶ 들어 보기</button>
+    <button class="btn primary" id="mkDone">완성하고 열기</button>
+    <button class="btn sq" id="mkClose" title="닫기 (만든 내용은 이 브라우저에 임시 보관)">✕</button>
+  </div>
+  <div class="mktools">
+    <span class="lbl">길이</span>
+    <button class="btn mkd" data-d="16" title="온음표">𝅝 온</button><button class="btn mkd" data-d="8" title="2분음표">𝅗𝅥 2분</button><button class="btn mkd" data-d="4" title="4분음표">♩ 4분</button><button class="btn mkd" data-d="2" title="8분음표">♪ 8분</button><button class="btn mkd" data-d="1" title="16분음표">𝅘𝅥𝅯 16분</button>
+    <button class="btn" id="mkDot" title="점음표 (길이 1.5배)">· 점</button>
+    <button class="btn" id="mkRest" title="쉼표 넣기">쉼표</button>
+    <span class="mkacc"><button class="btn" id="mkSharp" title="올림표">♯</button><button class="btn" id="mkFlat" title="내림표">♭</button></span>
+    <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
+    <span class="sep"></span>
+    <button class="btn" id="mkAdd">＋ 마디</button><button class="btn" id="mkDel">－ 마지막 마디</button>
+    <button class="btn" id="mkRs" title="고른 마디 앞에 도돌이표 시작">‖: 시작</button><button class="btn" id="mkRe" title="고른 마디 뒤에 도돌이표 끝">:‖ 끝</button>
+    <button class="btn" id="mkUndo" title="되돌리기 (Ctrl+Z)">↶</button>
+    <span class="tip" id="mkTip"></span>
+  </div>
+  <div class="mkwrap"><div class="mkcanv" id="mkCanvWrap"><canvas id="mkCanvas"></canvas><canvas id="mkOver"></canvas></div></div>
+</div>
+<div id="kit" class="hide">
+  <div class="kithead"><b>🥁 가상 드럼</b><span class="lbl" id="kitNote"></span><button class="btn sq" id="kitClose" title="닫기">✕</button></div>
+  <svg id="kitSvg" viewBox="0 0 330 215" aria-label="가상 드럼 세트 — 눌러서 치기">
+    <g class="pc drum" data-k="kick"><circle cx="168" cy="160" r="44"/><circle cx="168" cy="160" r="16" class="in"/><text x="168" y="205">베이스</text></g>
+    <g class="pc drum" data-k="floor"><circle cx="262" cy="148" r="34"/><text x="262" y="152">플로어 탐</text></g>
+    <g class="pc drum" data-k="snare"><circle cx="82" cy="150" r="31"/><text x="82" y="154">스네어</text></g>
+    <g class="pc drum" data-k="tom1"><circle cx="132" cy="80" r="26"/><text x="132" y="84">하이 탐</text></g>
+    <g class="pc drum" data-k="tom2"><circle cx="202" cy="80" r="27"/><text x="202" y="84">미드 탐</text></g>
+    <g class="pc cym" data-k="hihat"><ellipse cx="40" cy="98" rx="36" ry="12"/><text x="40" y="102">하이햇</text></g>
+    <g class="pc cym" data-k="crash"><ellipse cx="66" cy="34" rx="46" ry="14"/><text x="66" y="38">크래시</text></g>
+    <g class="pc cym" data-k="ride"><ellipse cx="276" cy="58" rx="48" ry="15"/><text x="276" y="62">라이드</text></g>
+    <g class="pc pedal" data-k="hhpedal"><rect x="10" y="182" width="62" height="24" rx="6"/><text x="41" y="198">HH 페달</text></g>
+  </svg>
+</div>
 <div id="nextPv" class="hide"><div class="pv"><span id="pvL1">다음</span><canvas id="pv1"></canvas></div></div>
 <div id="chat" class="modal hide">
   <div class="sheet chatsheet">
@@ -391,18 +485,22 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 </div>
 <div id="auth" class="modal hide">
   <div class="sheet">
+    <div class="gatebrand">🥁 악보 자동 넘김</div>
     <div class="mhead"><b id="authTitle">로그인</b><button class="btn sq" id="authClose" title="닫기">✕</button></div>
     <form class="abody" id="authForm" autocomplete="on">
       <div class="tabs"><button type="button" class="tab on" data-m="login">로그인</button><button type="button" class="tab" data-m="signup">회원가입</button></div>
       <label>아이디<input id="aId" autocomplete="username" placeholder="영문 소문자·숫자 3~20자" autocapitalize="none" spellcheck="false"></label>
       <label>비밀번호<input id="aPw" type="password" autocomplete="current-password" placeholder="4자 이상"></label>
       <label id="aPw2Wrap" class="hide">비밀번호 확인<input id="aPw2" type="password" autocomplete="new-password"></label>
+      <label id="aAgreeWrap" class="agree hide"><input type="checkbox" id="aAgree"> <span><b>저작권법 위반 금지</b>에 동의해요. 저작권자의 허락을 받지 않은 악보·음원은 올리거나 공유하지 않을게요.</span></label>
       <div id="aWhere" class="anote"></div>
       <div id="aMsg" class="amsg"></div>
       <button type="submit" class="btn primary" id="aGo">로그인</button>
-      <p class="anote">로그인하면 저장한 악보가 내 아이디에 모여서, 같은 사이트를 다른 기기에서 열어도 로그인만 하면 다시 볼 수 있어요. 비밀번호는 암호화해서 보관하지만, 다른 곳에서 쓰는 중요한 비밀번호는 쓰지 마세요. 사이트 관리자는 회원 목록과 저장한 악보를 볼 수 있어요.</p>
+      <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하면 저작권법에 따라 처벌받을 수 있어요. 위반한 악보·메시지는 예고 없이 삭제되고 계정이 정지될 수 있어요.</p>
+      <p class="anote">로그인해야 이 사이트를 쓸 수 있어요. 로그인하면 저장한 악보가 내 아이디에 모여서, 같은 사이트를 다른 기기에서 열어도 로그인만 하면 다시 볼 수 있어요. 비밀번호는 암호화해서 보관하지만, 다른 곳에서 쓰는 중요한 비밀번호는 쓰지 마세요. 사이트 관리자는 회원 목록과 저장한 악보를 볼 수 있어요.</p>
     </form>
     <div class="abody hide" id="authMe"><p style="margin:0"><b id="meId"></b> 아이디로 로그인했어요.</p>
+      <div id="meGrade" class="gradebox"></div>
       <div id="pwChange" class="hide" style="display:flex;flex-direction:column;gap:8px"><label>새 비밀번호 (6자 이상)<input id="newPw" type="password" autocomplete="new-password"></label><button class="btn" id="pwChangeBtn">비밀번호 바꾸기</button></div>
       <button class="btn" id="logoutBtn">로그아웃</button></div>
   </div>
@@ -619,7 +717,9 @@ function analyzeImage(data,w,h){
     }).filter(Boolean).sort((a,b)=>a[0]-b[0]);
     // 드럼 단이 여러 개(1절·2절 등)면 단마다 따로 표시할 수 있게 위치를 남긴다
     const lanes=drumIdx.length>1?S.map(st=>({top:st.top,bottom:st.bottom})):undefined;
-    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',...(lanes?{lanes}:{})});
+    // 한 줄에 묶인 모든 단(악기)의 위치 — '악기 줄 고르기'로 피아노·기타·보컬 등 원하는 단만 따라갈 때 쓴다
+    const staves=S0.map(st=>({top:st.top,bottom:st.bottom,drum:!!st.drum}));
+    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',staves,...(lanes?{lanes}:{})});
   }
   return {systems,staves:staves.length,thr};
 }
@@ -742,6 +842,135 @@ function makeExample(mk,kind){
   return out;
 }
 
+/* ---------- 사이트에서 만든 악보: 음표 데이터 → 악보 그림 ----------
+   sf = {kind:'scoreflip',v:1,title,inst:'drum'|'treble'|'bass',beats,bpm,measures:[{notes:[{t,d,p,acc}],rs,re}]}
+   t: 마디 안 16분음표 칸(0~), d: 길이(16분 단위. 16 온·8 2분·4 4분·2 8분·1 16분, 점음표 12·6·3)
+   p: 오선 자리(0 = 맨 윗줄, 아래로 반 칸마다 +1, 8 = 맨 아랫줄, null = 쉼표), acc: 1 ♯ / -1 ♭ */
+const SF_DRUM=[
+  {k:'crash',name:'크래시',p:-2,x:1},{k:'hihat',name:'하이햇',p:-1,x:1},{k:'ride',name:'라이드',p:0,x:1},
+  {k:'tom1',name:'하이 탐',p:1},{k:'tom2',name:'미드 탐',p:2},{k:'snare',name:'스네어',p:3},
+  {k:'floor',name:'플로어 탐',p:5},{k:'kick',name:'베이스 드럼',p:7,foot:1},{k:'hhpedal',name:'하이햇 페달',p:9,x:1,foot:1}];
+const sfDrumAt=p=>SF_DRUM.reduce((a,b)=>Math.abs(b.p-p)<Math.abs(a.p-p)?b:a);
+const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:1;          // 점을 뺀 기본 길이
+const sfDotted=d=>d===3||d===6||d===12;
+// 멜로디 음높이: 높은음자리표 맨 윗줄 = 파(F5), 낮은음자리표 맨 윗줄 = 라(A3)
+const sfDia=(inst,p)=>(inst==='bass'?26:38)-p;               // 온음 번호 (옥타브×7 + 도레미 자리)
+const sfMidi=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7)+7)%7;return 12*(o+1)+[0,2,4,5,7,9,11][l]+(acc||0);};
+const sfPitchName=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7)+7)%7;
+  return '도레미파솔라시'[l]+(acc>0?'♯':acc<0?'♭':'')+` (${'CDEFGAB'[l]}${acc>0?'#':acc<0?'b':''}${o})`;};
+function renderSF(mk,sf,mode){
+  const sp=20,W=2000,X0=150,X1=1850,MPL=4,slots=sf.beats*4,drum=sf.inst==='drum',edit=mode==='edit';
+  const SYS=drum?250:300,nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
+  const pages=[],plan=[];
+  const newPage=h=>{const c=mk(W,h),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,h);return {c,g};};
+  if(edit){pages.push(newPage(160+nSys*SYS));for(let s=0;s<nSys;s++)plan.push({page:0,top:150+s*SYS});}
+  else{let y=0;for(let s=0;s<nSys;s++){
+    if(!pages.length||y+SYS+4*sp+140>2828){pages.push(newPage(2828));y=pages.length===1?400:220;}else y+=SYS;
+    plan.push({page:pages.length-1,top:y});}}
+  const sysOut=pages.map(()=>[]),meas=[];
+  if(!edit){const g=pages[0].g;g.fillStyle='#111';g.textAlign='center';g.font='bold 60px serif';g.fillText(sf.title||'제목 없음',W/2,170);
+    g.font='30px serif';g.fillText(`${drum?'드럼':sf.inst==='bass'?'낮은음자리표':'높은음자리표'} · ♩ = ${sf.bpm} · ${sf.beats}/4`,W/2,225);g.textAlign='left';}
+  for(let s=0;s<nSys;s++){
+    const {page,top}=plan[s],g=pages[page].g,m0=s*MPL,m1=Math.min(nM,m0+MPL),head=(s===0?7.5:4.5)*sp,mw=(X1-X0-head)/MPL;
+    const end=X0+head+(m1-m0)*mw,yOf=p=>top+p*sp/2;
+    g.fillStyle='#111';g.strokeStyle='#111';
+    for(let i=0;i<5;i++)g.fillRect(X0,Math.round(top+i*sp-1),end-X0,2.5);
+    g.fillRect(X0-1.5,top-1,3,4*sp+2);
+    // 음자리표
+    g.lineWidth=4;
+    if(drum){g.fillRect(X0+sp*.6,top+sp,sp*.4,sp*2);g.fillRect(X0+sp*1.4,top+sp,sp*.4,sp*2);}
+    else if(sf.inst==='bass'){g.beginPath();g.arc(X0+sp*.9,top+sp*1.05,sp*.34,0,Math.PI*2);g.fill();
+      g.beginPath();g.moveTo(X0+sp*.75,top+sp*.75);g.bezierCurveTo(X0+sp*2.4,top-sp*.2,X0+sp*3.1,top+sp*2.1,X0+sp*.8,top+sp*3.6);g.stroke();
+      g.beginPath();g.arc(X0+sp*3.2,top+sp*.55,sp*.22,0,Math.PI*2);g.arc(X0+sp*3.2,top+sp*1.45,sp*.22,0,Math.PI*2);g.fill();}
+    else{g.beginPath();g.ellipse(X0+sp*1.7,top+sp*2.7,sp*.95,sp*1.1,0,0,Math.PI*2);g.stroke();
+      g.beginPath();g.moveTo(X0+sp*2,top-sp*1.6);g.bezierCurveTo(X0+sp*3.2,top,X0+sp*.6,top+sp*1.2,X0+sp*1.9,top+sp*5.2);g.stroke();}
+    if(s===0){g.font=`bold ${sp*2.1}px serif`;const tx=X0+sp*(drum?3.2:4.4);g.fillText(String(sf.beats),tx,top+sp*1.9);g.fillText('4',tx,top+sp*3.95);}
+    else{g.font=`${sp*.9}px sans-serif`;g.fillText(String(m0+1),X0,top-sp*1.4);}
+    const pts=[X0],rep=[0];
+    for(let i=m0;i<m1;i++){
+      const ms=sf.measures[i]||{notes:[]},a=X0+head+(i-m0)*mw,b=a+mw;
+      const dots=x=>{for(const yy of [top+1.5*sp,top+2.5*sp]){g.beginPath();g.arc(x,yy,sp*.24,0,Math.PI*2);g.fill();}};
+      if(ms.rs){g.fillRect(a,top-1,sp*.5,4*sp+2);g.fillRect(a+sp*.75,top-1,3,4*sp+2);dots(a+sp*1.3);rep[rep.length-1]|=2;}
+      if(ms.re){g.fillRect(b-sp*.5,top-1,sp*.5,4*sp+2);g.fillRect(b-sp*.95,top-1,3,4*sp+2);dots(b-sp*1.5);}
+      else if(i===nM-1){g.fillRect(b-sp*.5,top-1,sp*.5,4*sp+2);g.fillRect(b-sp*.95,top-1,3,4*sp+2);}
+      else g.fillRect(b-1.5,top-1,3,4*sp+2);
+      pts.push(b);rep.push(ms.re?1:0);
+      const cs=a+sp*(ms.rs?2.4:1.3),ce=b-sp*(ms.re?2.2:.9),sw=(ce-cs)/slots,xOf=t=>cs+(t+.5)*sw;
+      meas.push({i,page,top,a,b,cs,sw,sp});
+      if(edit){for(let t=0;t<=slots;t++){g.fillStyle=t%4===0?'rgba(61,123,255,.22)':'rgba(61,123,255,.08)';g.fillRect(cs+t*sw-1,top-sp*3,2,sp*10);}g.fillStyle='#111';}
+      sfDrawNotes(g,ms.notes||[],{xOf,yOf,sp,drum,slots,cs,ce,top});
+    }
+    sysOut[page].push({x0:X0,x1:end,top,bottom:top+4*sp,sp,points:pts,rep,brk:[],kind:drum?'drum':'other',nStaves:1,
+      staves:[{top,bottom:top+4*sp,drum}],created:true});
+  }
+  return {canvases:pages.map(p=>p.c),systems:sysOut,meas,slots};
+}
+// 한 마디의 음표·쉼표 그리기 (드럼은 손(위 기둥)·발(아래 기둥) 두 성부)
+function sfDrawNotes(g,notes,o){
+  const {xOf,yOf,sp,drum,cs,ce}=o;g.fillStyle='#111';g.strokeStyle='#111';
+  const head=(x,y,base,isX)=>{
+    if(isX){const r=sp*.45;g.lineWidth=3;g.beginPath();g.moveTo(x-r,y-r);g.lineTo(x+r,y+r);g.moveTo(x+r,y-r);g.lineTo(x-r,y+r);g.stroke();
+      if(base>=8){g.beginPath();g.arc(x,y,sp*.62,0,Math.PI*2);g.lineWidth=2;g.stroke();}return;}
+    g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);
+    if(base>=8){g.lineWidth=3.2;g.stroke();}else g.fill();};
+  const ledger=(x,p)=>{for(let q=-2;q>=p;q-=2)g.fillRect(x-sp,yOf(q)-1,sp*2,2.5);for(let q=10;q<=p;q+=2)g.fillRect(x-sp,yOf(q)-1,sp*2,2.5);};
+  const sharp=(x,y)=>{g.fillRect(x-sp*.25,y-sp*.9,2,sp*1.8);g.fillRect(x+sp*.2,y-sp*1,2,sp*1.8);
+    g.lineWidth=sp*.22;g.beginPath();g.moveTo(x-sp*.5,y-sp*.2);g.lineTo(x+sp*.5,y-sp*.45);g.moveTo(x-sp*.5,y+sp*.4);g.lineTo(x+sp*.5,y+sp*.15);g.stroke();};
+  const flat=(x,y)=>{g.fillRect(x-sp*.3,y-sp*1.5,2,sp*1.9);g.lineWidth=2.4;g.beginPath();g.moveTo(x-sp*.3,y+sp*.4);
+    g.bezierCurveTo(x+sp*.6,y-sp*.1,x+sp*.5,y-sp*.6,x-sp*.3,y-sp*.15);g.stroke();};
+  const rest=(x,base,dotted)=>{
+    const y=p=>yOf(p);
+    if(base===16)g.fillRect(x-sp*.6,y(2),sp*1.2,sp*.5);
+    else if(base===8)g.fillRect(x-sp*.6,y(4)-sp*.5,sp*1.2,sp*.5);
+    else if(base===4){g.lineWidth=sp*.22;g.beginPath();g.moveTo(x-sp*.25,y(1.2));g.lineTo(x+sp*.35,y(2.6));g.lineTo(x-sp*.3,y(4));g.lineTo(x+sp*.3,y(5.2));
+      g.quadraticCurveTo(x-sp*.6,y(4.8),x-sp*.1,y(6.6));g.stroke();}
+    else{const n=base===2?1:2;g.lineWidth=2.6;g.beginPath();g.moveTo(x+sp*.45,y(2.6));g.lineTo(x-sp*.15,y(6.4));g.stroke();
+      for(let k=0;k<n;k++){g.beginPath();g.arc(x-sp*.25+k*sp*.18,y(3.2+k*1.6),sp*.2,0,Math.PI*2);g.fill();
+        g.beginPath();g.moveTo(x-sp*.2+k*sp*.18,y(3.2+k*1.6));g.quadraticCurveTo(x+sp*.2,y(3.4+k*1.6),x+sp*.45-k*sp*.18,y(2.6+k*1.6));g.stroke();}}
+    if(dotted){g.beginPath();g.arc(x+sp*.9,y(3),sp*.16,0,Math.PI*2);g.fill();}};
+  // 쉼표
+  for(const r of notes.filter(n=>n.p==null)){const b=sfBase(r.d);rest(b===16?(cs+ce)/2:xOf(r.t),b,sfDotted(r.d));}
+  const pitched=notes.filter(n=>n.p!=null);
+  const voices=drum?[pitched.filter(n=>!sfDrumAt(n.p).foot),pitched.filter(n=>sfDrumAt(n.p).foot)]:[pitched];
+  voices.forEach((vn,vi)=>{
+    if(!vn.length)return;
+    const byT=new Map();for(const n of vn){if(!byT.has(n.t))byT.set(n.t,[]);byT.get(n.t).push(n);}
+    const groups=[...byT.entries()].sort((a,b)=>a[0]-b[0]).map(([t,ns])=>{const d=Math.max(...ns.map(n=>n.d)),ps=ns.map(n=>n.p);
+      return {t,d,base:sfBase(d),ns,minP:Math.min(...ps),maxP:Math.max(...ps),x:xOf(t)};});
+    // 기둥 방향: 드럼은 손=위·발=아래, 멜로디는 가운데 줄 아래 음이 많으면 위
+    const dirOf=gs=>drum?vi===0:(gs.reduce((s,q)=>s+(q.minP+q.maxP)/2,0)/gs.length>=4);
+    // 머리·덧줄·임시표·점
+    for(const q of groups)for(const n of q.ns){
+      const y=yOf(n.p),isX=drum&&sfDrumAt(n.p).x;ledger(q.x,n.p);head(q.x,y,q.base,isX);
+      if(!drum&&n.acc>0)sharp(q.x-sp*1.4,y);if(!drum&&n.acc<0)flat(q.x-sp*1.3,y);
+      if(sfDotted(n.d)){const dy=n.p%2===0?yOf(n.p-1):y;g.beginPath();g.arc(q.x+sp*.95,dy,sp*.16,0,Math.PI*2);g.fill();}}
+    // 빔으로 묶을 무리: 같은 박(4칸) 안의 8분·16분
+    const chains=[];let cur=null;
+    for(const q of groups){
+      if(q.base<=2&&cur&&Math.floor(cur[cur.length-1].t/4)===Math.floor(q.t/4))cur.push(q);
+      else{if(cur)chains.push(cur);cur=q.base<=2?[q]:null;if(!cur)chains.push([q]);}}
+    if(cur)chains.push(cur);
+    for(const ch of chains){
+      const up=dirOf(ch),sx=q=>up?q.x+sp*.55:q.x-sp*.55,tipOf=q=>up?yOf(q.minP)-sp*3.5:yOf(q.maxP)+sp*3.5;
+      if(ch.length>=2){
+        const tip=up?Math.min(...ch.map(tipOf)):Math.max(...ch.map(tipOf));
+        for(const q of ch)g.fillRect(sx(q)-1.2,Math.min(tip,up?yOf(q.maxP):yOf(q.minP)),2.4,Math.abs((up?yOf(q.maxP):yOf(q.minP))-tip));
+        const bh=sp*.5,by=up?tip:tip-bh;g.fillRect(sx(ch[0])-1.2,by,sx(ch[ch.length-1])-sx(ch[0])+2.4,bh);
+        const by2=up?by+sp*.8:by-sp*.8;
+        ch.forEach((q,k)=>{if(q.base!==1)return;const nx=ch[k+1],pv=ch[k-1];
+          if(nx&&nx.base===1)g.fillRect(sx(q)-1.2,by2,sx(nx)-sx(q)+2.4,bh);
+          else if(!(pv&&pv.base===1)){const L=sp*1.1;nx?g.fillRect(sx(q),by2,L,bh):g.fillRect(sx(q)-L,by2,L,bh);}});
+      }else{
+        const q=ch[0];if(q.base>=16)continue;
+        const tip=tipOf(q),y0=up?yOf(q.maxP):yOf(q.minP);g.fillRect(sx(q)-1.2,Math.min(tip,y0),2.4,Math.abs(y0-tip));
+        const nf=q.base===2?1:q.base===1?2:0;g.lineWidth=2.6;
+        for(let k=0;k<nf;k++){const fy=tip+(up?1:-1)*k*sp*.8;g.beginPath();g.moveTo(sx(q),fy);
+          g.bezierCurveTo(sx(q)+sp*.9,fy+(up?1:-1)*sp*.8,sx(q)+sp*1.1,fy+(up?1:-1)*sp*1.6,sx(q)+sp*.5,fy+(up?1:-1)*sp*2.4);g.stroke();}
+      }
+    }
+  });
+}
+
 /* 괄호 범위(전체 마디 번호 [g0,g1]) → 마디별 1/2번 표시. ms: [{repStart,repEnd}]
    - :‖로 끝나는 괄호 = 1번, 1번 바로 다음에서 시작하는 괄호 = 2번
    - 1번 괄호가 줄바꿈으로 끊겨 첫 조각만 보이면(오른쪽 끝이 :‖가 아님) 다음 :‖까지가 1번 */
@@ -783,8 +1012,8 @@ const $=s=>document.querySelector(s);
 const NS='http://www.w3.org/2000/svg';
 const RW=2000; // 분석·표시 해상도(가로 px)
 const S={pages:[],systems:[],measures:[],order:[],bpm:90,beats:4,countIn:true,metro:true,view:'scroll',look:2,volSong:80,volMetro:70,rate:1,
-  edit:false,tool:'bar',playing:false,pos:0,spread:-1,rot:0,next:true,srcFiles:null};
-const KEEP=['bpm','beats','countIn','metro','view','look','volSong','volMetro','rate','rot','next'];
+  edit:false,tool:'bar',playing:false,pos:0,spread:-1,rot:0,next:true,inst:'auto',srcFiles:null};
+const KEEP=['bpm','beats','countIn','metro','view','look','volSong','volMetro','rate','rot','next','inst'];
 try{const sv=JSON.parse(localStorage.getItem('scoreflip')||'{}');for(const k of KEEP)if(k in sv)S[k]=sv[k];}catch(e){}
 // 지금 열린 악보의 저장 상태: id = 저장된 악보 id(없으면 아직 저장 안 함), dirty = 저장 뒤 바뀐 게 있음, quiet = 불러오는 중
 const Cur={id:null,dirty:false,quiet:false};
@@ -800,7 +1029,15 @@ const curMeasure=()=>{const n=NO();if(!n)return null;const oi=Math.min(Math.floo
 
 // ---------- 불러오기 ----------
 // saved: 저장된 악보를 연 경우 그 기록 (files 순서 그대로, 편집 내용 state 복원)
+const isSfFile=f=>/\.sfscore(\.json)?$/i.test(f.name||'')||((f.type==='application/json'||/\.json$/i.test(f.name||''))&&/score/i.test(f.name||''));
 async function loadFiles(list,saved){
+  // 사이트에서 만든 악보(.sfscore.json)는 그림 대신 음표 데이터 → 바로 그려서 연다
+  const sf=[...list].find(isSfFile);
+  if(sf){
+    try{const data=JSON.parse(await sf.text());if(data?.kind!=='scoreflip')throw new Error('악보 파일이 아니에요');
+      await openCreated(data,sf,saved);}catch(e){console.error(e);toast('만든 악보를 열지 못했어요: '+(e.message||e),4000);}
+    return;
+  }
   const files=[...list].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||f.type.startsWith('image/'));
   if(!files.length){toast('PDF나 이미지 파일을 올려 주세요');return;}
   if(!saved)files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
@@ -844,14 +1081,15 @@ function loadImage(f){
     img.onerror=()=>rej(new Error(f.name+' 이미지를 읽을 수 없어요'));img.src=url;
   });
 }
-async function setPages(canvases){
-  stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;
+// pre: 사이트에서 만든 악보처럼 줄·마디 위치를 이미 아는 경우 쪽별 systems 목록 (그림 인식을 건너뜀)
+async function setPages(canvases,pre){
+  stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';
   for(let i=0;i<canvases.length;i++){
     $('#busy').textContent=`악보 인식 중… (${i+1}/${canvases.length})`;
     await new Promise(r=>setTimeout(r,0));
-    const c=canvases[i],g=c.getContext('2d',{willReadFrequently:true});
-    const res=analyzeImage(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    const c=canvases[i];
+    const res=pre?{systems:pre[i]||[]}:analyzeImage(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,c.width,c.height);
     const el=document.createElement('div');el.className='page';el.dataset.i=i;
     const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',`0 0 ${c.width} ${c.height}`);svg.setAttribute('preserveAspectRatio','none');
     const chips=document.createElement('div');chips.className='chips';
@@ -865,8 +1103,9 @@ async function setPages(canvases){
   // 드럼 악보: 드럼 줄만 따라가고 멜로디 등 다른 줄은 건너뛴다
   const drums=S.systems.filter(s=>s.kind==='drum').length;let skipped=0;
   if(drums)S.systems.forEach(s=>{if(s.kind!=='drum'){s.excluded=true;s.auto='melody';skipped++;}});
-  rebuild();assignVoltas();rebuild();applyView();follow(true);updateSaveBtn();
+  rebuild();if(!pre)assignVoltas();rebuild();applyView();follow(true);updateSaveBtn();
   const tot=S.measures.length,reps=S.measures.filter(m=>m.repEnd).length;
+  if(pre)return;
   if(!tot)toast('악보 줄을 찾지 못했어요. 마디 편집에서 줄을 직접 만들 수 있어요.',5000);
   else toast((drums?`드럼 줄 ${drums}개만 따라가요`+(skipped?` (멜로디 등 ${skipped}줄은 건너뜀)`:''):`${S.pages.length}쪽 · ${S.systems.length}줄`)+` · ${tot}마디`+(reps?` · 도돌이표 ${reps}곳 → 연주 ${NO()}마디`:'')+`. 틀린 곳은 ‘마디 편집’에서 고치세요.`,6500);
 }
@@ -956,6 +1195,8 @@ function drawOverlays(){
 }
 // 드럼 단이 여러 개(1절·2절)인 줄: 연주 순서 j번째 자리에서 칠 단의 위아래. 단이 모자라면 마지막 단
 function laneBox(sy,j){
+  // 악기 줄을 골랐으면 그 단만 (예: 피아노 오른손, 밴드 총보의 기타 단)
+  if(S.inst!=='auto'&&sy.staves?.length>1){const k=S.inst==='last'?sy.staves.length-1:Math.min(+S.inst,sy.staves.length-1);return sy.staves[k];}
   const L=sy.lanes;if(!L||L.length<2)return {top:sy.top,bottom:sy.bottom};
   const p=(S.pass&&S.pass[j])||0;return L[Math.min(p,L.length-1)];
 }
@@ -1092,7 +1333,7 @@ function clickAt(t,acc){
   o.connect(g).connect(metroGain);o.start(t);o.stop(t+0.09);
   pending.push({o,t});if(pending.length>64)pending=pending.filter(p=>p.t>ac.currentTime-0.2);
 }
-function cancelClicks(){if(!ac)return;const n=ac.currentTime;for(const p of pending)if(p.t>n+0.005){try{p.o.stop(0);}catch(e){}}pending=[];}
+function cancelClicks(){if(typeof NS!=='undefined')NQ.j=null;if(!ac)return;const n=ac.currentTime;for(const p of pending)if(p.t>n+0.005){try{p.o.stop(0);}catch(e){}}pending=[];}
 // 클릭을 얼마나 앞까지 미리 예약할지(초). 화면 넘김·스크롤로 잠깐 멈춰도 클릭이 빠지지 않게 넉넉히. 백그라운드 탭은 더 멀리
 const LA=()=>document.hidden?1.5:0.5;
 function applyVolumes(){
@@ -1426,7 +1667,7 @@ function freeSchedule(){
   }
 }
 (function(){
-  const run=()=>{try{freeSchedule();songSchedule();}catch(e){console.error(e);}};
+  const run=()=>{try{freeSchedule();songSchedule();noteSchedule();}catch(e){console.error(e);}};
   setInterval(run,25);
   try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'],{type:'text/javascript'})));w.onmessage=run;}catch(e){}
 })();
@@ -1501,6 +1742,7 @@ function tick(){
         if(p>=NO()){S.pos=NO();freePause();toast('끝까지 연주했어요 👏');}}
       drawHL();follow(false);updateStatus();
     }
+    if(typeof kitTick==='function')kitTick();
   }catch(e){console.error(e);}
   requestAnimationFrame(tick);
 }
@@ -1623,7 +1865,9 @@ async function toStorable(f){
 const sbUrl=path=>Store.sb.storage.from('files').getPublicUrl(path).data.publicUrl;
 const Files={
   async put(f0){await Store.ready;
-    if(Store.kind==='artifact'){const f=await toStorable(f0);const r=await Store.assets.upload(f,{type:f.type});return {asset:r.id,name:f.name,type:f.type};}
+    if(Store.kind==='artifact'){
+      const f=f0.type.startsWith('image/')?await toStorable(f0):f0,type=isSfFile(f)?'application/json':(f.type||'application/octet-stream');
+      const r=await Store.assets.upload(f,{type});return {asset:r.id,name:f.name,type};}
     if(Store.kind==='supabase'){
       const f=f0.type.startsWith('image/')?await toStorable(f0):f0,ext=(f.name.match(/\.([a-z0-9]+)$/i)?.[1]||'bin').toLowerCase();
       const path=`${Auth.id}/${newId()}.${ext}`;
@@ -1677,10 +1921,23 @@ const ADMIN_ID='dmscksdl213';
 const CONTACT='dmscksdl213@gmail.com';
 const BAN_MSG=`이용이 영구정지된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
 const DEL_MSG=`삭제된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
-// 계정 상태 때문에 쓸 수 없으면 그 안내 문구, 괜찮으면 null (삭제 > 정지 순)
-const accBlock=acc=>acc?.deleted?DEL_MSG:acc?.banned?BAN_MSG:null;
+// 계정 상태 때문에 쓸 수 없으면 그 안내 문구, 괜찮으면 null (삭제 > 영구정지 > 기간 정지 순)
+const untilStr=t=>{const d=new Date(t);return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const accBlock=acc=>acc?.deleted?DEL_MSG:acc?.banned?BAN_MSG
+  :(acc?.bannedUntil>Date.now()?`신고 경고 ${acc.strikes||3}회로 ${untilStr(acc.bannedUntil)}까지 이용이 정지된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`:null);
 const isAdmin=()=>Auth.id===ADMIN_ID;
-const canSeeOthers=()=>isAdmin()||Auth.canViewAll;
+// 회원 등급: 일반 1·2·3 + 프리미어 + VIP. 프리미어·VIP는 원래 결제 등급이지만 지금은 결제가 없어 관리자가 올리고 내린다
+const GRADES=[
+  {k:'g1',name:'일반 1',badge:'일반1',color:'#9aa0a6',save:20,perks:'악보 20개 저장'},
+  {k:'g2',name:'일반 2',badge:'일반2',color:'#6fb3e0',save:50,perks:'악보 50개 저장'},
+  {k:'g3',name:'일반 3',badge:'일반3',color:'#5fc98a',save:100,perks:'악보 100개 저장'},
+  {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:Infinity,paid:true,perks:'악보 무제한 저장'},
+  {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,perks:'악보 무제한 저장 + 다른 회원 악보 열람'},
+];
+const gradeOf=k=>GRADES.find(g=>g.k===k)||GRADES[0];
+const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts'))Gr.map.set(a.id,a.grade||'g1');}catch(e){}}};
+const myGrade=()=>gradeOf(Auth.acc?.grade);
+const canSeeOthers=()=>isAdmin()||Auth.canViewAll||!!myGrade().viewAll;
 const b64=u8=>btoa(String.fromCharCode(...u8)),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function hashPw(pw,salt){
   if(!crypto?.subtle)throw new Error('이 화면에서는 암호화 기능을 쓸 수 없어요 (https 주소에서 열어 주세요)');
@@ -1734,8 +1991,11 @@ async function setLoggedIn(id,opt={}){
   Auth.id=id;Auth.canViewAll=false;
   if(!opt.keepAdmin)Auth.admin=null;
   if(opt.write!==false){try{id?localStorage.setItem('scoreflip-user',id):localStorage.removeItem('scoreflip-user');}catch(e){}}
-  if(id){try{Auth.canViewAll=!!(await Doc.get('accounts/'+id))?.canViewAll;}catch(e){}}
+  Auth.acc=null;
+  if(id){try{Auth.acc=await Doc.get('accounts/'+id);Auth.canViewAll=!!Auth.acc?.canViewAll;}catch(e){}await Gr.load();}
   Cur.id=null;Cur.dirty=false;updateAcct();updateSaveBtn();
+  if(id){releaseGate();if(!$('#auth').classList.contains('hide')&&!$('#authForm').classList.contains('hide'))$('#auth').classList.add('hide');}
+  else if(!opt.keepAdmin){if(S.pages.length)goHome();requireLogin();} // 로그아웃하면 다시 로그인 화면
   if(id&&!opt.skipImport)await importOld();
   renderSaved();
 }
@@ -1804,7 +2064,7 @@ const updateScore=(id,state)=>Doc.update(`${scoresCol()}/${id}`,{state,updatedAt
 async function scoreFiles(rec){const out=[];for(const f of rec.files||[])out.push(await Files.get(f));return out;}
 async function deleteScore(rec){for(const f of rec.files||[])await Files.del(f);await Doc.del(`${scoresCol()}/${rec.id}`);}
 
-const scoreName=files=>files[0].name.replace(/\.[^.]+$/,'')+(files.length>1?` 외 ${files.length-1}개`:'');
+const scoreName=files=>(isSfFile(files[0])?files[0].name.replace(/\.sfscore(\.json)?$/i,'')+' ✏️':files[0].name.replace(/\.[^.]+$/,''))+(files.length>1?` 외 ${files.length-1}개`:'');
 const curState=()=>({systems:S.systems,bpm:S.bpm,beats:S.beats,pages:S.pages.length});
 function applyState(st){
   if(!st)return;Cur.quiet=true;
@@ -1830,8 +2090,21 @@ async function saveScore(){
   try{
     {const acc=await Doc.get('accounts/'+Auth.id);if(!acc){await setLoggedIn(null);throw new Error('계정을 찾을 수 없어요. 다시 로그인해 주세요');}
      const m=accBlock(acc);if(m){await setLoggedIn(null);throw new Error(m);}}
-    if(Cur.id)await updateScore(Cur.id,curState());
-    else Cur.id=await createScore(scoreName(S.srcFiles),S.srcFiles,curState());
+    if(Cur.id&&Cur.filesChanged){
+      // 만든 악보를 고쳤으면 악보 파일도 새로 올리고 예전 파일은 지운다
+      const path=`${scoresCol()}/${Cur.id}`,old=await Doc.get(path),files=[];
+      for(const f of S.srcFiles)files.push(await Files.put(f));
+      await Doc.update(path,{files,name:scoreName(S.srcFiles),state:curState(),updatedAt:Date.now()});
+      for(const f of old?.files||[])await Files.del(f);
+      Cur.filesChanged=false;
+    }
+    else if(Cur.id)await updateScore(Cur.id,curState());
+    else{
+      // 등급별 저장 개수 제한 (관리자는 제한 없음)
+      const g=myGrade(),have=isAdmin()?0:(await listScores()).length;
+      if(!isAdmin()&&have>=g.save)throw new Error(`${g.name} 등급은 악보를 ${g.save}개까지 저장할 수 있어요. 안 쓰는 악보를 지우거나, 등급을 올리려면 관리자에게 문의해 주세요 (${CONTACT})`);
+      Cur.id=await createScore(scoreName(S.srcFiles),S.srcFiles,curState());
+    }
     Cur.dirty=false;toast('💾 저장했어요. ‘← 목록’에서 다시 열 수 있어요',2400);
   }catch(e){console.error(e);toast('저장하지 못했어요: '+(e.message||e.code||e),4000);}
   saving=false;$('#saveBtn').disabled=false;updateSaveBtn();
@@ -1839,7 +2112,7 @@ async function saveScore(){
 // ← 목록: 지금 악보를 닫고 첫 화면(저장된 악보 목록)으로
 async function goHome(){
   if(Cur.id&&Cur.dirty&&Auth.id)await saveScore(); // 저장해 둔 악보의 바뀐 편집은 자동으로 저장
-  stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;
+  stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;S.created=null;updateCreatedUI();
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';hl.rect.remove();hl.head.remove();
   rebuild();updateStatus();updateSaveBtn();
   $('#empty').classList.remove('hide');renderSaved();
@@ -1896,14 +2169,21 @@ let authMode='login';
 function setAuthMode(m){
   authMode=m;document.querySelectorAll('#auth .tab').forEach(t=>t.classList.toggle('on',t.dataset.m===m));
   $('#authTitle').textContent=m==='login'?'로그인':'회원가입';$('#aGo').textContent=m==='login'?'로그인':'가입하고 로그인';
-  $('#aPw2Wrap').classList.toggle('hide',m!=='signup');$('#aPw').autocomplete=m==='login'?'current-password':'new-password';
+  $('#aPw2Wrap').classList.toggle('hide',m!=='signup');$('#aAgreeWrap').classList.toggle('hide',m!=='signup');$('#aPw').autocomplete=m==='login'?'current-password':'new-password';
   $('#aMsg').textContent='';
 }
 function openAuth(m,after){
   Auth.after=after||null;$('#auth').classList.remove('hide');
   $('#authForm').classList.toggle('hide',!!Auth.id);$('#authMe').classList.toggle('hide',!Auth.id);
   if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=Auth.id;
-    $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';return;}
+    $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';
+    // 내 등급 + 등급표
+    const g=myGrade();
+    $('#meGrade').innerHTML=isAdmin()?'<b>관리자</b> — 모든 기능 제한 없음'
+      :`내 등급: <b style="color:${g.color}">${esc(g.name)}</b> — ${esc(g.perks)}`
+      +'<ul>'+GRADES.map(x=>`<li${x.k===g.k?' class="on"':''}><b style="color:${x.color}">${esc(x.name)}</b> · ${esc(x.perks)}${x.paid?' <i>(결제 등급 · 결제는 준비 중이라 관리자에게 문의)</i>':''}</li>`).join('')+'</ul>'
+      +(Auth.acc?.strikes?`<div class="amsg">받은 경고 ${Auth.acc.strikes}회 — ${STRIKE_WEEK}회면 1주일 정지, ${STRIKE_PERM}회면 영구정지</div>`:'');
+    return;}
   setAuthMode(m||'login');$('#aPw').value='';$('#aPw2').value='';setTimeout(()=>$('#aId').focus(),30);
   // 어디에 저장되는지 알려 준다 (claude.ai 저장소 vs 이 브라우저만)
   Store.ready.then(()=>{$('#aWhere').innerHTML=Store.kind==='supabase'
@@ -1912,12 +2192,19 @@ function openAuth(m,after){
     ?'☁ <b>claude.ai 저장소</b>에 저장돼요. 다른 기기에서도 이 게시본 링크로 열면 같은 아이디로 로그인돼요.'
     :'⚠ 지금은 <b>이 브라우저에만</b> 저장돼요 (파일로 열었거나 claude.ai에 로그인하지 않음). claude.ai에서 만든 아이디는 여기서 안 되니, claude.ai 게시본 링크를 claude.ai에 로그인한 상태로 열어 주세요.';});
 }
-function closeAuth(){$('#auth').classList.add('hide');Auth.after=null;}
+function closeAuth(){if($('#auth').classList.contains('gate')&&!Auth.id)return;$('#auth').classList.add('hide');Auth.after=null;}
+// 무조건 로그인: 로그인 안 했으면 화면 전체를 로그인 창으로 덮는다 (닫기 없음)
+function requireLogin(){
+  if(Auth.id)return;
+  $('#auth').classList.add('gate');openAuth('login');
+}
+function releaseGate(){$('#auth').classList.remove('gate');}
 let authBusy=false;
 async function submitAuth(e){
   e.preventDefault();if(authBusy)return;
   const id=$('#aId').value,pw=$('#aPw').value,msg=$('#aMsg');msg.className='amsg';
   if(authMode==='signup'&&pw!==$('#aPw2').value){msg.textContent='비밀번호 확인이 달라요';return;}
+  if(authMode==='signup'&&!$('#aAgree').checked){msg.textContent='저작권법 위반 금지에 동의해야 가입할 수 있어요';return;}
   authBusy=true;$('#aGo').disabled=true;msg.textContent=authMode==='login'?'확인하는 중…':'가입하는 중…';
   try{
     const uid=authMode==='login'?await login(id,pw):await signup(id,pw);
@@ -1950,8 +2237,10 @@ async function openAdmin(){
     row.innerHTML='<div class="uhead"><div class="nm"><b></b><span class="meta"></span></div></div><div class="uscores"></div>';
     const nm=row.querySelector('.nm b');nm.innerHTML=whoHTML(a.id);
     const tag=(c,t)=>{const s=document.createElement('span');s.className='badge '+c;s.textContent=t;nm.after(s);};
-    if(a.banned)tag('ban','영구정지');if(a.canViewAll)tag('view','열람 권한');if(a.id===ADMIN_ID)tag('adm','관리자');
-    row.querySelector('.nm .meta').textContent=`가입 ${fmtDate(a.createdAt)} · 저장한 악보 ${scores.length}개`+(a.banned?` · 정지 ${fmtDate(a.bannedAt)}`:'');
+    const tempBan=!a.banned&&a.bannedUntil>Date.now();
+    if(a.banned)tag('ban','영구정지');if(tempBan)tag('ban','1주일 정지');if(a.canViewAll)tag('view','열람 권한');if(a.id===ADMIN_ID)tag('adm','관리자');
+    row.querySelector('.nm .meta').textContent=`${a.id===ADMIN_ID?'관리자':gradeOf(a.grade).name} · 가입 ${fmtDate(a.createdAt)} · 저장한 악보 ${scores.length}개`
+      +(a.strikes?` · 경고 ${a.strikes}회`:'')+(a.banned?` · 정지 ${fmtDate(a.bannedAt)}`:'')+(tempBan?` · ${untilStr(a.bannedUntil)}까지 정지`:'');
     const head=row.querySelector('.uhead'),mk=(t,cls,fn)=>{const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=t;b.onclick=()=>fn(b);head.append(b);return b;};
     // 악보 목록 펼치기
     mk(`악보 보기 (${scores.length})`,'',()=>{
@@ -1967,6 +2256,16 @@ async function openAdmin(){
       });
     });
     if(adm&&a.id!==ADMIN_ID){
+      // 등급 올리기·내리기 (프리미어·VIP는 결제 등급 — 결제가 생기기 전까지 관리자가 직접)
+      const sel=document.createElement('select');sel.title='회원 등급';
+      sel.innerHTML=GRADES.map(g=>`<option value="${g.k}">${esc(g.name)}${g.paid?' (결제)':''}</option>`).join('');sel.value=gradeOf(a.grade).k;
+      sel.onchange=async()=>{await Doc.update('accounts/'+a.id,{grade:sel.value});Gr.map.set(a.id,sel.value);toast(`${a.id} 님 등급을 ${gradeOf(sel.value).name}(으)로 바꿨어요`,2000);openAdmin();};
+      head.append(sel);
+      if(tempBan)mk('1주일 정지 풀기','',async()=>{await Doc.update('accounts/'+a.id,{bannedUntil:0});toast(`${a.id} 님 정지를 풀었어요`,1800);openAdmin();});
+      if(a.strikes)mk('경고 초기화','',async()=>{
+        if(!confirmTwice('strk:'+a.id,'한 번 더 누르면 경고 횟수를 0으로 되돌려요 (인정된 신고는 인정 취소됨)'))return;
+        for(const r of (await Doc.list('reports')).filter(x=>x.author===a.id&&x.valid))await Doc.update('reports/'+r.id,{valid:false});
+        await Doc.update('accounts/'+a.id,{strikes:0,weekBanFor:0});toast(`${a.id} 님 경고를 초기화했어요`,1800);openAdmin();});
       mk(a.canViewAll?'열람 권한 빼기':'열람 권한 주기','',async()=>{
         await Doc.update('accounts/'+a.id,{canViewAll:!a.canViewAll});toast(`${a.id} 님 열람 권한을 ${a.canViewAll?'뺐어요':'줬어요'}`,1800);openAdmin();});
       if(!a.banned)mk('이 계정으로 전환','',()=>switchToUser(a.id));
@@ -2018,7 +2317,9 @@ async function openAdmin(){
 // ---------- 관리자 인증 딱지 ----------
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" aria-label="인증된 관리자"><title>관리자</title><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.6 12.3l3 3 5.8-6.2"/></svg>';
-const whoHTML=id=>`<span class="who">${esc(id)}${id===ADMIN_ID?VBADGE:''}</span>`;
+// 이름 + 관리자 파란 딱지 + 회원 등급 딱지 (일반 1은 딱지 없음)
+const gradeBadge=id=>{if(id===ADMIN_ID)return '';const g=gradeOf(Gr.map.get(id));return g.k==='g1'?'':`<span class="gbadge" style="--gc:${g.color}">${esc(g.badge)}</span>`;};
+const whoHTML=id=>`<span class="who">${esc(id)}${id===ADMIN_ID?VBADGE:''}${gradeBadge(id)}</span>`;
 
 // ---------- 공유 폴더 · 삭제 폴더 ----------
 // shared/<id> = {name, files(복사본), state, owner, createdAt, deleted, deletedAt, deletedBy}
@@ -2126,7 +2427,7 @@ const msgNodes=new Map();
 function renderMsgs(room,list){
   const L=$('#msgList'),newRoom=L.dataset.room!==room.key,atBottom=L.scrollHeight-L.scrollTop-L.clientHeight<60;
   if(newRoom){msgNodes.forEach(n=>n.remove());msgNodes.clear();L.innerHTML='';L.dataset.room=room.key;}
-  list=list.slice().sort((a,b)=>a.at-b.at).slice(-300);
+  list=list.filter(m=>!expiredTomb(m)).sort((a,b)=>a.at-b.at).slice(-300); // 24시간 지난 삭제 표시는 숨김 (기록은 sweepTombs가 지움)
   L.querySelectorAll('.lempty').forEach(e=>e.remove());
   const keep=new Set();
   list.forEach((m,i)=>{
@@ -2229,12 +2530,22 @@ async function deleteMsg(col,m){
 async function wipeMsg(col,id){
   const m=await Doc.get(`${col}/${id}`);if(!m)return;
   if(m.att?.ref)await Files.del(m.att.ref);
-  await Doc.set(`${col}/${id}`,{from:m.from,at:m.at,text:'',deleted:true,deletedBy:Auth.id});
+  await Doc.set(`${col}/${id}`,{from:m.from,at:m.at,text:'',deleted:true,deletedBy:Auth.id,deletedAt:Date.now()});
+}
+// '관리자가 삭제한 메시지예요' 표시는 24시간 뒤 사라진다: 화면에서는 바로 숨기고, 관리자 화면이 기록도 지운다
+const DEL_TTL=24*3600*1000;
+const expiredTomb=m=>m.deleted&&Date.now()-(m.deletedAt||m.at||0)>DEL_TTL;
+async function sweepTombs(){
+  if(!isAdmin())return;
+  try{
+    const cols=['chat/public/msgs',...(await Doc.list('dms')).map(t=>`dms/${t.id}/msgs`)];
+    for(const col of cols)for(const m of await Doc.list(col))if(expiredTomb(m))await Doc.del(`${col}/${m.id}`);
+  }catch(e){console.warn('지운 메시지 정리 실패',e);}
 }
 // 관리자: 신고함 실시간 감시 + 새 신고 알림
 function syncAdminWatch(){
   if(isAdmin()&&!Chat.unReports){
-    Chat.seenRep=null;
+    Chat.seenRep=null;sweepTombs();
     Chat.unReports=Doc.watch('reports',list=>{
       Chat.reports=list;
       const open=list.filter(r=>!r.done);
@@ -2251,17 +2562,34 @@ function renderReports(){
   for(const r of list){
     const d=document.createElement('div');d.className='rep'+(r.done?' done':'');
     d.innerHTML='<div class="mh"></div><div class="mt"></div><div class="rb"></div>';
-    d.querySelector('.mh').innerHTML=`${r.done?'✅ 처리됨':'🚨 미처리'} · ${esc(tm(r.at))} · 신고한 사람 ${whoHTML(r.by)} · 쓴 사람 ${whoHTML(r.author)} · ${esc(r.roomTitle||'')}`;
+    const state=r.valid?'✅ 인정됨(경고 +1)':r.done?'❌ 기각':'🚨 미처리';
+    d.querySelector('.mh').innerHTML=`${state} · ${esc(tm(r.at))} · 신고한 사람 ${whoHTML(r.by)} · 쓴 사람 ${whoHTML(r.author)} · ${esc(r.roomTitle||'')}`;
     d.querySelector('.mt').textContent='"'+r.text+'"';
     const rb=d.querySelector('.rb'),b=(t,cls,fn)=>{const x=document.createElement('button');x.className='btn '+(cls||'');x.textContent=t;x.onclick=fn;rb.append(x);};
     b('대화 보기','',()=>selectRoom(r.room==='public'?PUBLIC:dmRoom(r.room.slice(3))));
-    b('메시지 삭제','danger',async()=>{if(!confirmTwice('rdel:'+r.id,'한 번 더 누르면 메시지를 삭제하고 처리 완료로 바꿔요'))return;
+    if(!r.valid)b('✅ 인정 (경고 +1 · 메시지 삭제)','danger',async()=>{
+      if(!confirmTwice('rok:'+r.id,`한 번 더 누르면 ${r.author} 님에게 경고 1회를 주고 메시지를 지워요`))return;
       try{await wipeMsg(r.col,r.msgId);}catch(e){}
-      await Doc.update('reports/'+r.id,{done:true});toast('메시지를 삭제했어요',1500);});
-    b(r.done?'다시 미처리로':'처리 완료','',async()=>{await Doc.update('reports/'+r.id,{done:!r.done});});
+      await Doc.update('reports/'+r.id,{done:true,valid:true,validAt:Date.now()});
+      const res=await applyStrikes(r.author);toast(res,4000);});
+    if(!r.done)b('❌ 기각 (경고 없음)','',async()=>{await Doc.update('reports/'+r.id,{done:true,valid:false});});
+    if(r.done&&!r.valid)b('다시 미처리로','',async()=>{await Doc.update('reports/'+r.id,{done:false});});
     b('신고 지우기','',async()=>{if(!confirmTwice('rrm:'+r.id,'한 번 더 누르면 신고 기록을 지워요'))return;await Doc.del('reports/'+r.id);});
     L.append(d);
   }
+}
+
+// 경고(관리자가 인정한 신고) 누적 → 3회: 1주일 정지, 6회: 영구정지
+const STRIKE_WEEK=3,STRIKE_PERM=6,WEEK=7*24*3600*1000;
+async function applyStrikes(uid){
+  const n=(await Doc.list('reports')).filter(x=>x.author===uid&&x.valid).length;
+  const acc=await Doc.get('accounts/'+uid);if(!acc)return `경고 ${n}회 (계정을 찾지 못했어요)`;
+  const up={strikes:n};let msg=`${uid} 님 경고 ${n}회`;
+  if(n>=STRIKE_PERM&&!acc.banned){Object.assign(up,{banned:true,bannedAt:Date.now(),canViewAll:false});msg+=' → 영구정지했어요';}
+  else if(n>=STRIKE_WEEK&&!(acc.weekBanFor>=STRIKE_WEEK)&&n<STRIKE_PERM){Object.assign(up,{bannedUntil:Date.now()+WEEK,weekBanFor:STRIKE_WEEK});msg+=' → 1주일 정지했어요';}
+  else msg+=n<STRIKE_WEEK?` (${STRIKE_WEEK}회가 되면 1주일 정지)`:` (${STRIKE_PERM}회가 되면 영구정지)`;
+  await Doc.update('accounts/'+uid,up);
+  return msg;
 }
 
 // ---------- 다음 두 마디 미리보기 (오른쪽 아래) ----------
@@ -2269,7 +2597,10 @@ let pvKey='';
 function updateNext(){
   const box=$('#nextPv'),n=NO();
   if(!S.next||!n||S.edit){box.classList.add('hide');pvKey='';return;}
-  const oi=Math.min(Math.floor(S.pos),n-1),js=[oi+1].filter(j=>j<n); // 다음 마디 하나만
+  // 다음 줄의 첫 마디: 연주 순서에서 지금 줄(시스템)을 벗어나는 첫 자리 (도돌이표로 되돌아가는 것도 포함)
+  const oi=Math.min(Math.floor(S.pos),n-1),curS=S.measures[S.order[oi]].s;
+  let nj=-1;for(let j=oi+1;j<n;j++){const s=S.measures[S.order[j]].s;if(s!==curS||S.order[j]<S.order[j-1]){nj=j;break;}}
+  const js=nj<0?[]:[nj];
   if(!js.length){box.classList.add('hide');pvKey='';return;}
   const key=js.map(j=>S.order[j]+':'+(S.pass?.[j]||0)).join(',')+'|'+js.join(',');
   if(key===pvKey)return;pvKey=key;box.classList.remove('hide');
@@ -2283,11 +2614,234 @@ function updateNext(){
     const cv=$('#pv'+k),H=240,W=Math.max(80,Math.round(sw*H/sh));cv.width=W;cv.height=H;
     const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(pg.canvas,sx,syy,sw,sh,0,0,W,H);
     const back=S.order[j]<S.order[j-1];   // 도돌이표·괄호로 되돌아가는 자리
-    $('#pvL'+k).textContent=(ix===0?'다음':'그다음')+` · ${mi+1}마디`+(sy.lanes?.length>1?` · ${Math.min(S.pass?.[j]||0,sy.lanes.length-1)+1}절`:'')+(back?' ↩':'')+(m.volta?` (${m.volta}번)`:'');
+    $('#pvL'+k).textContent=`다음 줄 첫 마디 · ${mi+1}마디`+(sy.lanes?.length>1?` · ${Math.min(S.pass?.[j]||0,sy.lanes.length-1)+1}절`:'')+(back?' ↩':'')+(m.volta?` (${m.volta}번)`:'');
     wrap.classList.toggle('v2',back||!!m.volta);
   });
 }
 function applyNextBtn(){$('#nextBtn').classList.toggle('on',!!S.next);pvKey='';updateNext();}
+
+// ---------- 소리: 드럼·멜로디 합성 (WebAudio) ----------
+let noiseBuf=null;
+function noiseB(){if(!noiseBuf){const n=ac.sampleRate*1.5|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;noiseBuf=b;}return noiseBuf;}
+const sndOut=()=>metroGain||ac.destination;
+const keepNodes=(nodes,t)=>{nodes.forEach(o=>pending.push({o,t}));if(pending.length>400)pending=pending.filter(p=>p.t>ac.currentTime-0.5);};
+// k: 북·심벌 이름, t: 소리 낼 시각(ac 기준). keep이면 정지·되감기 때 같이 멈추도록 pending에 넣는다
+function drumHit(k,t,out,keep){
+  if(!ac)return [];out=out||sndOut();const nodes=[];
+  const env=(peak,dec)=>{const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+dec);g.connect(out);return g;};
+  const tone=(type,f0,f1,dur,peak,dec)=>{const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    o.connect(env(peak,dec));o.start(t);o.stop(t+dec+0.05);nodes.push(o);};
+  const noise=(ft,freq,q,peak,dec)=>{const s=ac.createBufferSource();s.buffer=noiseB();const f=ac.createBiquadFilter();f.type=ft;f.frequency.value=freq;if(q)f.Q.value=q;
+    s.connect(f).connect(env(peak,dec));s.start(t);s.stop(t+dec+0.05);nodes.push(s);};
+  switch(k){
+    case 'kick':tone('sine',150,42,0.12,1,0.38);break;
+    case 'snare':noise('highpass',1500,0,.7,.18);tone('triangle',190,150,.06,.45,.1);break;
+    case 'hihat':noise('highpass',7000,0,.35,.06);break;
+    case 'hhpedal':noise('highpass',6500,0,.25,.045);break;
+    case 'crash':noise('highpass',4000,0,.5,1.3);break;
+    case 'ride':noise('bandpass',5200,2,.35,.75);tone('sine',620,0,0,.08,.7);break;
+    case 'tom1':tone('sine',230,150,.25,.8,.38);break;
+    case 'tom2':tone('sine',175,115,.25,.8,.42);break;
+    case 'floor':tone('sine',125,80,.3,.85,.5);break;
+  }
+  if(keep)keepNodes(nodes,t);return nodes;
+}
+function toneHit(midi,t,dur,out,keep){
+  if(!ac)return [];out=out||sndOut();const o=ac.createOscillator(),g=ac.createGain(),end=t+Math.max(.08,dur*.92);
+  o.type='triangle';o.frequency.value=440*Math.pow(2,(midi-69)/12);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.012);g.gain.setValueAtTime(.3,end-.05);g.gain.exponentialRampToValueAtTime(0.0001,end+.08);
+  o.connect(g).connect(out);o.start(t);o.stop(end+.1);if(keep)keepNodes([o],t);return [o];
+}
+const playNote=(inst,n,t,dur,out,keep)=>inst==='drum'?drumHit(sfDrumAt(n.p).k,t,out,keep):toneHit(sfMidi(inst,n.p,n.acc),t,dur,out,keep);
+
+// ---------- 만든 악보 열기 ----------
+async function openCreated(sf,file,saved,keep){
+  const keptId=keep?Cur.id:null;$('#busy').classList.add('show');
+  const r=renderSF((w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},sf,'pages');
+  await setPages(r.canvases,r.systems);
+  S.created={sf,slots:r.slots,byMeasure:sf.measures.map(m=>m.notes||[])};S.srcFiles=[file];
+  S.beats=sf.beats;bs.value=S.beats;buildBeatDots();setBpm(sf.bpm,true);
+  if(saved){const other=saved.shared||(saved.owner&&saved.owner!==Auth.id);Cur.id=other?null:saved.id;applyState(saved.state);
+    if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':saved.owner+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);}
+  if(keptId){Cur.id=keptId;Cur.filesChanged=true;Cur.dirty=true;}
+  updateSaveBtn();updateCreatedUI();$('#busy').classList.remove('show');
+}
+function updateCreatedUI(){
+  $('#makeBtn').textContent=S.created?'✏️ 이 악보 고치기':'✏️ 악보 만들기';
+  $('#noteSndBtn').classList.toggle('hide',!S.created);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
+  $('#kitNote').textContent=S.created?.sf.inst==='drum'?'재생하면 칠 북·심벌에 불이 들어와요. 눌러서 직접 칠 수도 있어요'
+    :'눌러서 직접 칠 수 있어요. 불빛은 ‘✏️ 악보 만들기’로 만든 드럼 악보를 재생할 때 나와요 (사진 악보는 음표를 못 읽어요)';
+}
+
+// ---------- 만든 악보의 음표 소리 (메트로놈과 같은 방식으로 미리 예약) ----------
+const NQ={j:null,s:0};
+function noteSchedule(){
+  const c=S.created;if(!c||!S.noteSound||!ac||ac.state!=='running'){NQ.j=null;return;}
+  let pos0,timeOf;
+  if(synced()&&M.playing()){const mt=mediaNow(),r=M.rate()||1;pos0=Math.max(posFromSong(mt),SG.startPos);timeOf=p=>ac.currentTime+(songTimeOf(p)-mt)/r;}
+  else if(S.playing&&A&&!songOn()&&!A.perf){pos0=Math.max(posAt(now()),A.startPos);timeOf=p=>A.t0+A.countSec+(p-A.startPos)*spm();}
+  else{NQ.j=null;return;}
+  const slots=c.slots,n=NO();
+  if(NQ.j===null){let j=Math.floor(pos0),s=Math.ceil((pos0-j)*slots-1e-6);if(s>=slots){j++;s=0;}NQ.j=j;NQ.s=s;}
+  for(let k=0;k<256;k++){
+    if(NQ.j>=n)break;
+    const tt=timeOf(NQ.j+NQ.s/slots);if(tt>ac.currentTime+LA())break;
+    if(tt>=ac.currentTime-0.03){const spS=spm()/slots;
+      for(const x of c.byMeasure[S.order[NQ.j]]||[])if(x.t===NQ.s&&x.p!=null)playNote(c.sf.inst,x,tt,x.d*spS,null,true);}
+    if(++NQ.s>=slots){NQ.s=0;NQ.j++;}
+  }
+}
+
+// ---------- 가상 드럼 ----------
+const Kit={on:false,key:''};
+function kitFlash(k){const el=document.querySelector(`#kitSvg .pc[data-k="${k}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),140);}
+function kitTick(){
+  const c=S.created;if(!Kit.on||!c||c.sf.inst!=='drum')return;
+  if(!(S.playing||(synced()&&M.playing())))return;
+  const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*c.slots),key=j+':'+s;
+  if(key===Kit.key)return;Kit.key=key;
+  for(const x of c.byMeasure[S.order[j]]||[])if(x.t===s&&x.p!=null)kitFlash(sfDrumAt(x.p).k);
+}
+function setKit(on){Kit.on=on;$('#kit').classList.toggle('hide',!on);$('#kitBtn').classList.toggle('on',on);updateCreatedUI();}
+
+// ---------- 악보 만들기 (편집기) ----------
+const MK={sf:null,d:4,dot:false,rest:false,acc:0,erase:false,sel:0,hist:[],lay:null,keep:false,playing:null,hover:null};
+const mkCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+const mkNew=()=>({kind:'scoreflip',v:1,title:'',inst:'drum',beats:4,bpm:Math.round(S.bpm)||100,measures:Array.from({length:4},()=>({notes:[]}))});
+function openMaker(){
+  if(!Auth.id){requireLogin();return;}
+  stopAll();
+  if(S.created){MK.sf=JSON.parse(JSON.stringify(S.created.sf));MK.keep=true;}
+  else{let dr=null;try{dr=JSON.parse(localStorage.getItem('scoreflip-draft')||'null');}catch(e){}MK.sf=dr?.kind==='scoreflip'?dr:mkNew();MK.keep=false;}
+  MK.hist=[];MK.sel=0;MK.hover=null;$('#maker').classList.remove('hide');mkSync();mkRender();mkTools();
+}
+function mkSync(){const sf=MK.sf;$('#mkTitle').value=sf.title||'';$('#mkInst').value=sf.inst;$('#mkBeats').value=String(sf.beats);$('#mkBpm').value=sf.bpm;}
+function mkTools(){
+  document.querySelectorAll('.mkd').forEach(b=>b.classList.toggle('on',+b.dataset.d===MK.d&&!MK.erase));
+  $('#mkDot').classList.toggle('on',MK.dot);$('#mkRest').classList.toggle('on',MK.rest);$('#mkErase').classList.toggle('on',MK.erase);
+  $('#mkSharp').classList.toggle('on',MK.acc===1);$('#mkFlat').classList.toggle('on',MK.acc===-1);
+  $('.mkacc').classList.toggle('hide',MK.sf.inst==='drum');
+  const m=MK.sf.measures[MK.sel];$('#mkRs').classList.toggle('on',!!m?.rs);$('#mkRe').classList.toggle('on',!!m?.re);
+  $('#mkTip').textContent=MK.erase?'지우개: 지울 음표·쉼표를 누르세요'
+    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스) · 같은 자리를 또 누르면 지워져요'
+    :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요';
+}
+function mkRender(){
+  const r=renderSF(mkCanvas,MK.sf,'edit'),src=r.canvases[0],cv=$('#mkCanvas'),ov=$('#mkOver');
+  cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);ov.width=src.width;ov.height=src.height;
+  MK.lay=r;mkOverlay();
+  if(!MK.keep){try{localStorage.setItem('scoreflip-draft',JSON.stringify(MK.sf));}catch(e){}} // 만들던 것은 이 브라우저에 임시 보관
+}
+function mkOverlay(){
+  const ov=$('#mkOver'),g=ov.getContext('2d');g.clearRect(0,0,ov.width,ov.height);if(!MK.lay)return;
+  const sel=MK.lay.meas.find(q=>q.i===MK.sel);
+  if(sel){g.fillStyle='rgba(242,169,59,.10)';g.strokeStyle='rgba(242,169,59,.9)';g.lineWidth=3;g.fillRect(sel.a,sel.top-sel.sp*3,sel.b-sel.a,sel.sp*10);g.strokeRect(sel.a,sel.top-sel.sp*3,sel.b-sel.a,sel.sp*10);}
+  const pl=MK.playing?.cur;if(pl){const q=MK.lay.meas.find(x=>x.i===pl.mi);if(q){g.fillStyle='rgba(229,103,74,.85)';g.fillRect(q.cs+pl.t*q.sw,q.top-q.sp*2.5,4,q.sp*9);}}
+  const h=MK.hover;if(!h||MK.playing)return;
+  const x=h.m.cs+(h.t+.5)*h.m.sw,y=h.m.top+h.p*h.m.sp/2,sp=h.m.sp;
+  g.fillStyle=MK.erase?'rgba(229,103,74,.5)':'rgba(242,169,59,.6)';g.strokeStyle=g.fillStyle;
+  if(MK.rest){g.fillRect(x-sp*.6,h.m.top+sp*1.5,sp*1.2,sp);}
+  else{g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);g.fill();}
+  g.font='bold 26px "Noto Sans KR",sans-serif';g.fillStyle='rgba(42,28,6,.9)';
+  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?sfDrumAt(h.p).name:sfPitchName(MK.sf.inst,h.p,MK.acc);
+  const tw=g.measureText(label).width;g.fillStyle='rgba(255,236,200,.95)';g.fillRect(x+sp,y-sp*1.4,tw+16,sp*1.6);g.fillStyle='#2a1c06';g.fillText(label,x+sp+8,y-sp*.15);
+}
+function mkHit(e){
+  const ov=$('#mkOver'),sc=ov.width/ov.clientWidth,x=e.offsetX*sc,y=e.offsetY*sc; // offsetX는 화면 돌리기(회전)에도 맞음
+  const m=MK.lay?.meas.find(q=>x>=q.a&&x<=q.b&&y>=q.top-q.sp*5&&y<=q.top+q.sp*9);if(!m)return null;
+  const slots=MK.lay.slots,t=Math.max(0,Math.min(slots-1,Math.floor((x-m.cs)/m.sw)));
+  let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=sfDrumAt(p).p;
+  return {m,mi:m.i,t,p};
+}
+const mkPush=()=>{MK.hist.push(JSON.stringify(MK.sf));if(MK.hist.length>100)MK.hist.shift();};
+const mkDur=()=>MK.dot&&MK.d>=2&&MK.d<=8?MK.d*1.5:MK.d;
+function mkAudition(n){ensureAudio();if(!ac)return;const out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);playNote(MK.sf.inst,n,ac.currentTime+.01,.35,out,false);if(MK.sf.inst==='drum')kitFlash(sfDrumAt(n.p).k);}
+function mkPlace(h){
+  const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,d=mkDur(),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
+  MK.sel=h.mi;mkPush();
+  if(MK.erase){
+    const c=ms.notes.filter(n=>h.t>=n.t&&h.t<n.t+n.d);
+    if(!c.length){MK.hist.pop();mkRender();mkTools();return;}
+    const pick=c.reduce((a,b)=>Math.abs((a.p??4)-h.p)<=Math.abs((b.p??4)-h.p)?a:b);ms.notes.splice(ms.notes.indexOf(pick),1);
+  }else if(h.t+d>slots){MK.hist.pop();toast(`이 마디에 안 들어가요 — 이 자리부터 16분음표 ${slots-h.t}칸 남았어요`,2400);return;}
+  else if(MK.rest){ms.notes=ms.notes.filter(n=>n.t!==h.t);ms.notes.push({t:h.t,d,p:null});}
+  else{
+    const same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
+    if(same)ms.notes.splice(ms.notes.indexOf(same),1);
+    else{
+      const nv=voice({p:h.p});
+      ms.notes=ms.notes.filter(n=>!(n.p==null&&h.t>=n.t&&h.t<n.t+n.d));       // 그 자리의 쉼표는 지움
+      ms.notes.forEach(n=>{if(n.p!=null&&n.t===h.t&&voice(n)===nv)n.d=d;});    // 같은 자리 화음은 길이를 맞춤
+      const n={t:h.t,d,p:h.p};if(sf.inst!=='drum'&&MK.acc)n.acc=MK.acc;ms.notes.push(n);mkAudition(n);
+    }
+  }
+  mkRender();mkTools();
+}
+function mkPlayToggle(){
+  if(MK.playing){mkStopPlay();return;}
+  ensureAudio();if(!ac)return;
+  const sf=MK.sf,slots=sf.beats*4,slotDur=60/sf.bpm/4;
+  const order=expandOrder(sf.measures.map(m=>({repStart:!!m.rs,repEnd:!!m.re,volta:0})));
+  const out=ac.createGain();out.gain.value=.9;out.connect(ac.destination);const t0=ac.currentTime+.15;
+  order.forEach((mi,j)=>{for(const n of sf.measures[mi].notes||[])if(n.p!=null)playNote(sf.inst,n,t0+(j*slots+n.t)*slotDur,n.d*slotDur,out,false);});
+  MK.playing={out,raf:0};$('#mkPlay').textContent='■ 멈추기';
+  const step=()=>{if(!MK.playing)return;const el=(ac.currentTime-t0)/slotDur,j=Math.floor(el/slots);
+    if(j>=order.length){mkStopPlay();return;}
+    if(el>=0){const mi=order[j],t=Math.floor(el-j*slots);if(MK.playing.cur?.mi!==mi||MK.playing.cur?.t!==t){MK.playing.cur={mi,t};
+      if(sf.inst==='drum')for(const n of sf.measures[mi].notes||[])if(n.t===t&&n.p!=null)kitFlash(sfDrumAt(n.p).k);mkOverlay();}}
+    MK.playing.raf=requestAnimationFrame(step);};
+  step();
+}
+function mkStopPlay(){if(!MK.playing)return;try{MK.playing.out.disconnect();}catch(e){}cancelAnimationFrame(MK.playing.raf);MK.playing=null;$('#mkPlay').textContent='▶ 들어 보기';mkOverlay();}
+async function mkDone(){
+  mkStopPlay();const sf=MK.sf;sf.title=($('#mkTitle').value||'').trim()||'내 악보';sf.bpm=Math.max(30,Math.min(300,+$('#mkBpm').value||100));
+  if(!sf.measures.some(m=>(m.notes||[]).some(n=>n.p!=null))){toast('음표를 하나 이상 넣어 주세요',2200);return;}
+  const file=new File([JSON.stringify(sf)],sf.title.replace(/[\\/:*?"<>|]/g,'_')+'.sfscore.json',{type:'application/json'});
+  $('#maker').classList.add('hide');
+  if(!MK.keep){try{localStorage.removeItem('scoreflip-draft');}catch(e){}}
+  await openCreated(JSON.parse(JSON.stringify(sf)),file,null,MK.keep);
+  toast(MK.keep?'고친 악보를 열었어요. 💾 저장을 누르면 저장한 악보도 바뀌어요':'악보를 열었어요. ▶ 재생으로 넘겨 보고, 💾 저장·📤 공유도 할 수 있어요',4000);
+}
+// 편집기 버튼·입력
+document.querySelectorAll('.mkd').forEach(b=>b.addEventListener('click',()=>{MK.d=+b.dataset.d;MK.erase=false;mkTools();}));
+$('#mkDot').addEventListener('click',()=>{MK.dot=!MK.dot;mkTools();});
+$('#mkRest').addEventListener('click',()=>{MK.rest=!MK.rest;MK.erase=false;mkTools();});
+$('#mkErase').addEventListener('click',()=>{MK.erase=!MK.erase;if(MK.erase)MK.rest=false;mkTools();});
+$('#mkSharp').addEventListener('click',()=>{MK.acc=MK.acc===1?0:1;mkTools();});
+$('#mkFlat').addEventListener('click',()=>{MK.acc=MK.acc===-1?0:-1;mkTools();});
+$('#mkAdd').addEventListener('click',()=>{mkPush();MK.sf.measures.push({notes:[]});MK.sel=MK.sf.measures.length-1;mkRender();mkTools();});
+$('#mkDel').addEventListener('click',()=>{const ms=MK.sf.measures;if(ms.length<=1)return;
+  if(ms[ms.length-1].notes.length&&!confirmTwice('mkdel','마지막 마디에 음표가 있어요. 한 번 더 누르면 지워요'))return;
+  mkPush();ms.pop();MK.sel=Math.min(MK.sel,ms.length-1);mkRender();mkTools();});
+$('#mkRs').addEventListener('click',()=>{mkPush();const m=MK.sf.measures[MK.sel];m.rs=!m.rs;mkRender();mkTools();});
+$('#mkRe').addEventListener('click',()=>{mkPush();const m=MK.sf.measures[MK.sel];m.re=!m.re;mkRender();mkTools();});
+$('#mkUndo').addEventListener('click',()=>{const s=MK.hist.pop();if(!s){toast('되돌릴 게 없어요',1200);return;}MK.sf=JSON.parse(s);mkSync();mkRender();mkTools();});
+$('#mkTitle').addEventListener('input',e=>{MK.sf.title=e.target.value;if(!MK.keep){try{localStorage.setItem('scoreflip-draft',JSON.stringify(MK.sf));}catch(_){}}});
+$('#mkBpm').addEventListener('change',e=>{MK.sf.bpm=Math.max(30,Math.min(300,+e.target.value||100));e.target.value=MK.sf.bpm;mkRender();});
+$('#mkInst').addEventListener('change',e=>{mkPush();MK.sf.inst=e.target.value;
+  if(MK.sf.inst==='drum')MK.sf.measures.forEach(m=>m.notes.forEach(n=>{if(n.p!=null)n.p=sfDrumAt(n.p).p;delete n.acc;}));
+  mkRender();mkTools();});
+$('#mkBeats').addEventListener('change',e=>{mkPush();const b=+e.target.value,slots=b*4;let cut=0;
+  MK.sf.measures.forEach(m=>{const k=m.notes.length;m.notes=m.notes.filter(n=>n.t+n.d<=slots);cut+=k-m.notes.length;});
+  MK.sf.beats=b;mkRender();if(cut)toast(`박자가 줄어 마디에 안 들어가는 음표 ${cut}개를 지웠어요 (↶로 되돌릴 수 있어요)`,3000);});
+$('#mkPlay').addEventListener('click',mkPlayToggle);
+$('#mkDone').addEventListener('click',mkDone);
+$('#mkClose').addEventListener('click',()=>{mkStopPlay();$('#maker').classList.add('hide');if(!MK.keep)toast('만들던 악보는 이 브라우저에 임시로 남겨 뒀어요. 다시 ✏️ 악보 만들기를 누르면 이어서 해요',3000);});
+$('#mkOver').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const h=mkHit(e);const k=h?`${h.mi}:${h.t}:${h.p}`:'';if(k!==MK.hoverKey){MK.hoverKey=k;MK.hover=h;mkOverlay();}});
+$('#mkOver').addEventListener('pointerleave',()=>{MK.hover=null;MK.hoverKey='';mkOverlay();});
+$('#mkOver').addEventListener('click',e=>{const h=mkHit(e);if(h)mkPlace(h);});
+document.addEventListener('keydown',e=>{if($('#maker').classList.contains('hide'))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('#mkUndo').click();}
+  else if(e.key==='Escape')$('#mkClose').click();},true);
+$('#makeBtn').addEventListener('click',openMaker);
+$('#makeBtn2').addEventListener('click',openMaker);
+// 가상 드럼 버튼·패드
+$('#kitBtn').addEventListener('click',()=>setKit(!Kit.on));
+$('#kitClose').addEventListener('click',()=>setKit(false));
+document.querySelectorAll('#kitSvg .pc').forEach(el=>el.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();if(!ac)return;
+  drumHit(el.dataset.k,ac.currentTime+0.005,null,false);kitFlash(el.dataset.k);}));
+$('#noteSndBtn').addEventListener('click',()=>{S.noteSound=!S.noteSound;NQ.j=null;if(!S.noteSound)cancelClicks();updateCreatedUI();
+  toast(S.noteSound?'재생할 때 악보의 음표 소리도 들려줘요 (메트로놈 볼륨으로 조절)':'악보 소리를 껐어요',2000);});
 
 // ---------- 컨트롤 ----------
 const bs=$('#beatsSel');for(let i=1;i<=12;i++){const o=document.createElement('option');o.value=i;o.textContent=i+'박';bs.append(o);}
@@ -2338,7 +2892,13 @@ $('#chat').addEventListener('click',e=>{if(e.target.id==='chat')closeChat();});
 $('#msgForm').addEventListener('submit',sendMsg);
 $('#attIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';sendAttachment(f);});
 $('#dmStart').addEventListener('click',startDm);
-$('#nextBtn').addEventListener('click',()=>{S.next=!S.next;save();applyNextBtn();toast(S.next?'오른쪽 아래에 다음 마디를 보여 줘요':'다음 마디 미리보기를 껐어요',1500);});
+$('#instSel').value=S.inst;
+$('#instSel').addEventListener('change',e=>{
+  S.inst=e.target.value;save();pvKey='';
+  if(S.pages.length){drawHL();follow(true);}
+  toast(S.inst==='auto'?'드럼 악보면 드럼 줄만, 아니면 줄 전체를 표시하며 따라가요':`한 줄에 여러 악기가 있으면 ${e.target.selectedOptions[0].textContent.replace('악기: ','')}만 표시하며 따라가요. 악기별로 줄이 따로 떨어진 악보는 ‘마디 편집 → 줄 건너뛰기’로 고르세요`,3500);
+});
+$('#nextBtn').addEventListener('click',()=>{S.next=!S.next;save();applyNextBtn();toast(S.next?'오른쪽 아래에 다음 줄 첫 마디를 보여 줘요':'다음 줄 미리보기를 껐어요',1500);});
 $('#backBtn').addEventListener('click',goHome);
 $('#acctBtn').addEventListener('click',()=>openAuth('login'));
 $('#adminBtn').addEventListener('click',openAdmin);
@@ -2375,6 +2935,7 @@ $('#ytSide').addEventListener('click',()=>$('#ytWrap').classList.toggle('left'))
 window.addEventListener('resize',()=>{layoutPaged();follow(true);drawHL();});
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),select,textarea'))return;
+  if(!$('#maker').classList.contains('hide')||!$('#auth').classList.contains('hide'))return; // 악보 만들기·로그인 창이 떠 있으면 재생 단축키 끔
   if(e.code==='Space'){e.preventDefault();togglePlay();}
   else if(e.key==='['){nudge(-0.05);}
   else if(e.key===']'){nudge(0.05);}
@@ -2393,7 +2954,7 @@ window.addEventListener('drop',e=>{
   const rest=fs.filter(f=>!f.type.startsWith('audio/'));if(rest.length)loadFiles(rest);
 });
 
-syncUI();buildBeatDots();applyView();applyRot();applyNextBtn();updateStatus();requestAnimationFrame(tick);
+syncUI();buildBeatDots();applyView();applyRot();applyNextBtn();updateCreatedUI();updateStatus();requestAnimationFrame(tick);
 // 오프라인: 직접 호스팅한 사이트(https·localhost)에서만 서비스 워커를 켠다 (claude.ai 게시본·파일로 열기는 제외)
 if('serviceWorker' in navigator&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(e=>console.warn('오프라인 준비 실패',e));
 window.addEventListener('offline',()=>toast('인터넷이 끊겼어요. 악보 보기·메트로놈·연습은 그대로 되고, 저장·채팅은 다시 연결되면 돼요',5000));
@@ -2407,14 +2968,16 @@ window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요
     id=sess?.user?.email?.split('@')[0]||null;
     if(id&&!navigator.onLine){Auth.id=id;updateAcct();renderSaved();return;} // 오프라인이면 확인 없이 이어서
     const acc=id?await Doc.get('accounts/'+id).catch(()=>({id})):null;
-    if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
+    if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
     else if(id){try{await Store.sb.auth.signOut();}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-    renderSaved();return;
+    if(Auth.id){await Gr.load();updateAcct();}
+    renderSaved();if(!Auth.id)requireLogin();return;
   }
   const acc=id&&ID_RE.test(id)?await Doc.get('accounts/'+id).catch(()=>null):null;
-  if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;updateAcct();}
+  if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;updateAcct();}
   else if(id){try{localStorage.removeItem('scoreflip-user');}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-  renderSaved();})();
+  if(Auth.id){await Gr.load();updateAcct();}
+  renderSaved();if(!Auth.id)requireLogin();})();
 
 </script>
 </body>
