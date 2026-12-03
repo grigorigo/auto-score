@@ -247,7 +247,10 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 #kitSvg .pc{cursor:pointer}
 #kitSvg .drum circle{fill:#3b362f;stroke:#8a7f70;stroke-width:3}
 #kitSvg .drum circle.in{fill:#2a2622;stroke:#6b6257}
-#kitSvg .cym ellipse{fill:#a98a35;stroke:#d8b85a;stroke-width:2}
+#kitSvg .cym ellipse{fill:#5e5a55;stroke:#8d8880;stroke-width:2}
+#kitSvg .rim circle{fill:none;stroke:#6f6a63;stroke-width:7;pointer-events:stroke}
+#kitSvg .rim text{font-size:8.5px;fill:#cfc6b8}
+#kitSvg .pc.rim.hit circle{fill:none;stroke:var(--accent)}
 #kitSvg .pedal rect{fill:#3b362f;stroke:#8a7f70;stroke-width:2}
 #kitSvg text{fill:#efe9df;font-size:11px;text-anchor:middle;pointer-events:none;font-family:"Noto Sans KR",sans-serif}
 #kitSvg .pc.hit circle,#kitSvg .pc.hit ellipse,#kitSvg .pc.hit rect{fill:var(--accent);stroke:#fff;filter:drop-shadow(0 0 8px #f2a93b)}
@@ -483,6 +486,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn mkd" data-d="16" title="온음표">𝅝 온</button><button class="btn mkd" data-d="8" title="2분음표">𝅗𝅥 2분</button><button class="btn mkd" data-d="4" title="4분음표">♩ 4분</button><button class="btn mkd" data-d="2" title="8분음표">♪ 8분</button><button class="btn mkd" data-d="1" title="16분음표">𝅘𝅥𝅯 16분</button>
     <button class="btn" id="mkDot" title="점음표 (길이 1.5배)">· 점</button>
     <button class="btn" id="mkRest" title="쉼표 넣기">쉼표</button>
+    <button class="btn" id="mkRim" title="림샷: 켜고 누르면 스네어 자리에 × 머리(림샷)">× 림샷</button>
     <span class="mkacc"><button class="btn" id="mkSharp" title="올림표">♯</button><button class="btn" id="mkFlat" title="내림표">♭</button></span>
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
@@ -506,13 +510,14 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <svg id="kitSvg" viewBox="0 0 330 215" aria-label="가상 드럼 세트 — 눌러서 치기">
     <g class="pc drum" data-k="kick"><circle cx="168" cy="160" r="44"/><circle cx="168" cy="160" r="16" class="in"/><text x="168" y="205">베이스</text></g>
     <g class="pc drum" data-k="floor"><circle cx="262" cy="148" r="34"/><text x="262" y="152">플로어 탐</text></g>
-    <g class="pc drum" data-k="snare"><circle cx="82" cy="150" r="31"/><text x="82" y="154">스네어</text></g>
+    <g class="pc drum" data-k="snare"><circle cx="82" cy="146" r="30"/><text x="82" y="146">스네어</text></g>
+    <g class="pc rim" data-k="rim"><circle cx="82" cy="146" r="35"/><text x="82" y="161">테두리=림샷</text></g>
     <g class="pc drum" data-k="tom1"><circle cx="132" cy="80" r="26"/><text x="132" y="84">하이 탐</text></g>
     <g class="pc drum" data-k="tom2"><circle cx="202" cy="80" r="27"/><text x="202" y="84">미드 탐</text></g>
     <g class="pc cym" data-k="hihat"><ellipse cx="40" cy="98" rx="36" ry="12"/><text x="40" y="102">하이햇</text></g>
     <g class="pc cym" data-k="crash"><ellipse cx="66" cy="34" rx="46" ry="14"/><text x="66" y="38">크래시</text></g>
     <g class="pc cym" data-k="ride"><ellipse cx="276" cy="58" rx="48" ry="15"/><text x="276" y="62">라이드</text></g>
-    <g class="pc pedal" data-k="hhpedal"><rect x="10" y="182" width="62" height="24" rx="6"/><text x="41" y="198">HH 페달</text></g>
+    <g class="pc pedal" data-k="hhpedal"><rect x="4" y="184" width="56" height="24" rx="6"/><text x="32" y="200">HH 페달</text></g>
   </svg>
 </div>
 <div id="nextPv" class="hide"><div class="pv"><span id="pvL1">다음</span><canvas id="pv1"></canvas></div></div>
@@ -1086,6 +1091,8 @@ const SF_DRUM=[
   {k:'tom1',name:'하이 탐',p:1},{k:'tom2',name:'미드 탐',p:2},{k:'snare',name:'스네어',p:3},
   {k:'floor',name:'플로어 탐',p:5},{k:'kick',name:'베이스 드럼',p:7,foot:1},{k:'hhpedal',name:'하이햇 페달',p:9,x:1,foot:1}];
 const sfDrumAt=p=>SF_DRUM.reduce((a,b)=>Math.abs(b.p-p)<Math.abs(a.p-p)?b:a);
+// 음표 하나 → 칠 악기 이름. 스네어 자리에 × 머리(n.x)면 림샷
+const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k;};
 const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:1;          // 점을 뺀 기본 길이
 const sfDotted=d=>d===3||d===6||d===12;
 // 멜로디 음높이: 높은음자리표 맨 윗줄 = 파(F5), 낮은음자리표 맨 윗줄 = 라(A3)
@@ -1176,7 +1183,7 @@ function sfDrawNotes(g,notes,o){
     const dirOf=gs=>drum?vi===0:(gs.reduce((s,q)=>s+(q.minP+q.maxP)/2,0)/gs.length>=4);
     // 머리·덧줄·임시표·점
     for(const q of groups)for(const n of q.ns){
-      const y=yOf(n.p),isX=drum&&sfDrumAt(n.p).x;ledger(q.x,n.p);head(q.x,y,q.base,isX);
+      const y=yOf(n.p),isX=drum&&(n.x||sfDrumAt(n.p).x);ledger(q.x,n.p);head(q.x,y,q.base,isX);
       if(!drum&&n.acc>0)sharp(q.x-sp*1.4,y);if(!drum&&n.acc<0)flat(q.x-sp*1.3,y);
       if(sfDotted(n.d)){const dy=n.p%2===0?yOf(n.p-1):y;g.beginPath();g.arc(q.x+sp*.95,dy,sp*.16,0,Math.PI*2);g.fill();}}
     // 빔으로 묶을 무리: 같은 박(4칸) 안의 8분·16분
@@ -2978,6 +2985,7 @@ function drumHit(k,t,out,keep){
   switch(k){
     case 'kick':tone('sine',150,42,0.12,1,0.38);break;
     case 'snare':noise('highpass',1500,0,.7,.18);tone('triangle',190,150,.06,.45,.1);break;
+    case 'rim':noise('bandpass',2600,1.2,.9,.08);tone('square',520,380,.02,.35,.05);tone('triangle',230,180,.03,.4,.07);break;
     case 'hihat':noise('highpass',7000,0,.35,.06);break;
     case 'hhpedal':noise('highpass',6500,0,.25,.045);break;
     case 'crash':noise('highpass',4000,0,.5,1.3);break;
@@ -2994,7 +3002,7 @@ function toneHit(midi,t,dur,out,keep){
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.012);g.gain.setValueAtTime(.3,end-.05);g.gain.exponentialRampToValueAtTime(0.0001,end+.08);
   o.connect(g).connect(out);o.start(t);o.stop(end+.1);if(keep)keepNodes([o],t);return [o];
 }
-const playNote=(inst,n,t,dur,out,keep)=>inst==='drum'?drumHit(sfDrumAt(n.p).k,t,out,keep):toneHit(sfMidi(inst,n.p,n.acc),t,dur,out,keep);
+const playNote=(inst,n,t,dur,out,keep)=>inst==='drum'?drumHit(drumKey(n),t,out,keep):toneHit(sfMidi(inst,n.p,n.acc),t,dur,out,keep);
 
 // ---------- 만든 악보 열기 ----------
 async function openCreated(sf,file,saved,keep){
@@ -3078,7 +3086,7 @@ function kitTick(){
   if(!(S.playing||(synced()&&M.playing())))return;
   const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*noteSlots()),key=j+':'+s;
   if(key===Kit.key)return;Kit.key=key;
-  for(const x of notesAt(j))if(x.t===s&&x.p!=null)kitFlash(sfDrumAt(x.p).k);
+  for(const x of notesAt(j))if(x.t===s&&x.p!=null)kitFlash(drumKey(x));
 }
 function setKit(on){Kit.on=on;$('#kit').classList.toggle('hide',!on);$('#kitBtn').classList.toggle('on',on);updateCreatedUI();}
 
@@ -3099,9 +3107,10 @@ function mkTools(){
   $('#mkDot').classList.toggle('on',MK.dot);$('#mkRest').classList.toggle('on',MK.rest);$('#mkErase').classList.toggle('on',MK.erase);
   $('#mkSharp').classList.toggle('on',MK.acc===1);$('#mkFlat').classList.toggle('on',MK.acc===-1);
   $('.mkacc').classList.toggle('hide',MK.sf.inst==='drum');
+  $('#mkRim').classList.toggle('hide',MK.sf.inst!=='drum');$('#mkRim').classList.toggle('on',!!MK.rim&&MK.sf.inst==='drum');
   const m=MK.sf.measures[MK.sel];$('#mkRs').classList.toggle('on',!!m?.rs);$('#mkRe').classList.toggle('on',!!m?.re);
   $('#mkTip').textContent=MK.erase?'지우개: 지울 음표·쉼표를 누르세요'
-    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스) · 같은 자리를 또 누르면 지워져요'
+    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷) · 같은 자리를 또 누르면 지워져요'
     :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요';
 }
 function mkRender(){
@@ -3121,19 +3130,19 @@ function mkOverlay(){
   if(MK.rest){g.fillRect(x-sp*.6,h.m.top+sp*1.5,sp*1.2,sp);}
   else{g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);g.fill();}
   g.font='bold 26px "Noto Sans KR",sans-serif';g.fillStyle='rgba(42,28,6,.9)';
-  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?sfDrumAt(h.p).name:sfPitchName(MK.sf.inst,h.p,MK.acc);
+  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?(MK.rim?'림샷':sfDrumAt(h.p).name):sfPitchName(MK.sf.inst,h.p,MK.acc);
   const tw=g.measureText(label).width;g.fillStyle='rgba(255,236,200,.95)';g.fillRect(x+sp,y-sp*1.4,tw+16,sp*1.6);g.fillStyle='#2a1c06';g.fillText(label,x+sp+8,y-sp*.15);
 }
 function mkHit(e){
   const ov=$('#mkOver'),sc=ov.width/ov.clientWidth,x=e.offsetX*sc,y=e.offsetY*sc; // offsetX는 화면 돌리기(회전)에도 맞음
   const m=MK.lay?.meas.find(q=>x>=q.a&&x<=q.b&&y>=q.top-q.sp*5&&y<=q.top+q.sp*9);if(!m)return null;
   const slots=MK.lay.slots,t=Math.max(0,Math.min(slots-1,Math.floor((x-m.cs)/m.sw)));
-  let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=sfDrumAt(p).p;
+  let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=MK.rim?3:sfDrumAt(p).p;   // 림샷은 스네어 자리
   return {m,mi:m.i,t,p};
 }
 const mkPush=()=>{MK.hist.push(JSON.stringify(MK.sf));if(MK.hist.length>100)MK.hist.shift();};
 const mkDur=()=>MK.dot&&MK.d>=2&&MK.d<=8?MK.d*1.5:MK.d;
-function mkAudition(n){ensureAudio();if(!ac)return;const out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);playNote(MK.sf.inst,n,ac.currentTime+.01,.35,out,false);if(MK.sf.inst==='drum')kitFlash(sfDrumAt(n.p).k);}
+function mkAudition(n){ensureAudio();if(!ac)return;const out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);playNote(MK.sf.inst,n,ac.currentTime+.01,.35,out,false);if(MK.sf.inst==='drum')kitFlash(drumKey(n));}
 function mkPlace(h){
   const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,d=mkDur(),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
   MK.sel=h.mi;mkPush();
@@ -3144,13 +3153,13 @@ function mkPlace(h){
   }else if(h.t+d>slots){MK.hist.pop();toast(`이 마디에 안 들어가요 — 이 자리부터 16분음표 ${slots-h.t}칸 남았어요`,2400);return;}
   else if(MK.rest){ms.notes=ms.notes.filter(n=>n.t!==h.t);ms.notes.push({t:h.t,d,p:null});}
   else{
-    const same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
+    const rim=sf.inst==='drum'&&!!MK.rim,same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
     if(same)ms.notes.splice(ms.notes.indexOf(same),1);
-    else{
+    if(!same||!!same.x!==rim){   // 같은 자리 다시 누르면 지움 (스네어↔림샷은 바꿔 넣음)
       const nv=voice({p:h.p});
       ms.notes=ms.notes.filter(n=>!(n.p==null&&h.t>=n.t&&h.t<n.t+n.d));       // 그 자리의 쉼표는 지움
       ms.notes.forEach(n=>{if(n.p!=null&&n.t===h.t&&voice(n)===nv)n.d=d;});    // 같은 자리 화음은 길이를 맞춤
-      const n={t:h.t,d,p:h.p};if(sf.inst!=='drum'&&MK.acc)n.acc=MK.acc;ms.notes.push(n);mkAudition(n);
+      const n={t:h.t,d,p:h.p};if(sf.inst!=='drum'&&MK.acc)n.acc=MK.acc;if(rim)n.x=1;ms.notes.push(n);mkAudition(n);
     }
   }
   mkRender();mkTools();
@@ -3166,7 +3175,7 @@ function mkPlayToggle(){
   const step=()=>{if(!MK.playing)return;const el=(ac.currentTime-t0)/slotDur,j=Math.floor(el/slots);
     if(j>=order.length){mkStopPlay();return;}
     if(el>=0){const mi=order[j],t=Math.floor(el-j*slots);if(MK.playing.cur?.mi!==mi||MK.playing.cur?.t!==t){MK.playing.cur={mi,t};
-      if(sf.inst==='drum')for(const n of sf.measures[mi].notes||[])if(n.t===t&&n.p!=null)kitFlash(sfDrumAt(n.p).k);mkOverlay();}}
+      if(sf.inst==='drum')for(const n of sf.measures[mi].notes||[])if(n.t===t&&n.p!=null)kitFlash(drumKey(n));mkOverlay();}}
     MK.playing.raf=requestAnimationFrame(step);};
   step();
 }
@@ -3185,6 +3194,7 @@ async function mkDone(){
 document.querySelectorAll('.mkd').forEach(b=>b.addEventListener('click',()=>{MK.d=+b.dataset.d;MK.erase=false;mkTools();}));
 $('#mkDot').addEventListener('click',()=>{MK.dot=!MK.dot;mkTools();});
 $('#mkRest').addEventListener('click',()=>{MK.rest=!MK.rest;MK.erase=false;mkTools();});
+$('#mkRim').addEventListener('click',()=>{MK.rim=!MK.rim;if(MK.rim){MK.rest=false;MK.erase=false;}mkTools();});
 $('#mkErase').addEventListener('click',()=>{MK.erase=!MK.erase;if(MK.erase)MK.rest=false;mkTools();});
 $('#mkSharp').addEventListener('click',()=>{MK.acc=MK.acc===1?0:1;mkTools();});
 $('#mkFlat').addEventListener('click',()=>{MK.acc=MK.acc===-1?0:-1;mkTools();});
