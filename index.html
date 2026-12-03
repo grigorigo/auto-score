@@ -201,6 +201,18 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .mkcanv canvas{display:block;width:100%;height:auto}
 #mkOver{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 /* 가상 드럼 */
+/* 광고 창 (새 회원·일반 등급) */
+#adBox{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+#adBox .adcard{position:relative;width:min(420px,100%);background:var(--panel,#1f1d1a);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#adBox .adtag{position:absolute;left:10px;top:10px;font-size:11px;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.45);color:#fff}
+#adBox .adclose{position:absolute;right:10px;top:8px;min-width:34px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font-size:12.5px;cursor:pointer}
+#adBox .adclose:disabled{cursor:default;opacity:.85}
+#adBox .adart{height:150px;display:flex;align-items:center;justify-content:center;font-size:62px}
+#adBox .adbody{padding:14px 18px 18px;word-break:keep-all}
+#adBox .adbody h3{margin:0 0 6px;font-size:17px}
+#adBox .adbody p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.6}
+#adBox .adfoot{font-size:11.5px;color:var(--muted);margin-top:10px}
+#adBox .adfoot a{color:var(--accent,#f2a33a);cursor:pointer;text-decoration:underline}
 #kit{position:fixed;left:12px;bottom:46px;z-index:13;width:min(360px,calc(100vw - 24px));background:rgba(28,26,23,.95);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
 .kithead{display:flex;align-items:center;gap:8px;padding:6px 8px 4px 12px}
 .kithead b{white-space:nowrap}
@@ -455,6 +467,12 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   </div>
   <div class="mkwrap"><div class="mkcanv" id="mkCanvWrap"><canvas id="mkCanvas"></canvas><canvas id="mkOver"></canvas></div></div>
 </div>
+<div id="adBox" class="hide" role="dialog" aria-label="광고"><div class="adcard">
+  <span class="adtag">광고</span><button class="adclose" id="adClose" disabled>5</button>
+  <div class="adart" id="adArt"></div>
+  <div class="adbody"><h3 id="adTitle"></h3><p id="adText"></p><button class="btn" id="adGo"></button>
+    <div class="adfoot">프리미어·VIP 등급은 광고가 나오지 않아요. <a id="adGrade">등급 올리는 법</a></div></div>
+</div></div>
 <div id="kit" class="hide">
   <div class="kithead"><b>🥁 가상 드럼</b><span class="lbl" id="kitNote"></span><button class="btn sq" id="kitClose" title="닫기">✕</button></div>
   <svg id="kitSvg" viewBox="0 0 330 215" aria-label="가상 드럼 세트 — 눌러서 치기">
@@ -1115,6 +1133,7 @@ async function setPages(canvases,pre){
   if(drums)S.systems.forEach(s=>{if(s.kind!=='drum'){s.excluded=true;s.auto='melody';skipped++;}});
   rebuild();if(!pre)assignVoltas();rebuild();applyView();follow(true);updateSaveBtn();
   const tot=S.measures.length,reps=S.measures.filter(m=>m.repEnd).length;
+  Ads.opened(); // 새 회원·일반 등급: 악보 2개 열 때마다 광고
   if(pre)return;
   if(!tot)toast('악보 줄을 찾지 못했어요. 마디 편집에서 줄을 직접 만들 수 있어요.',5000);
   else toast((drums?`드럼 줄 ${drums}개만 따라가요`+(skipped?` (멜로디 등 ${skipped}줄은 건너뜀)`:''):`${S.pages.length}쪽 · ${S.systems.length}줄`)+` · ${tot}마디`+(reps?` · 도돌이표 ${reps}곳 → 연주 ${NO()}마디`:'')+`. 틀린 곳은 ‘마디 편집’에서 고치세요.`,6500);
@@ -1944,8 +1963,8 @@ const GRADES=[
   {k:'g1',name:'일반-기본',badge:'일반',color:'#8fb4c9',save:5,up:10,perks:'악보 5개 저장'},
   {k:'g2',name:'일반-프리미어',badge:'일반 P',color:'#6fb3e0',save:10,up:15,perks:'악보 10개 저장'},
   {k:'g3',name:'일반-VIP',badge:'일반 VIP',color:'#5fc98a',save:20,up:25,perks:'악보 20개 저장'},
-  {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:50,paid:true,up:100,perks:'악보 50개 저장'},
-  {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,perks:'악보 무제한 저장 + 다른 회원이 저장한 악보 열람'},
+  {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:50,paid:true,noAds:true,up:100,perks:'악보 50개 저장 · 광고 없음'},
+  {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,noAds:true,perks:'악보 무제한 저장 · 광고 없음 + 다른 회원이 저장한 악보 열람'},
 ];
 const gradeOf=k=>GRADES.find(g=>g.k===k)||GRADES[0];
 const gradeRank=k=>GRADES.indexOf(gradeOf(k));
@@ -1953,6 +1972,30 @@ const earnedGrade=n=>[...GRADES].reverse().find(g=>g.up!=null&&n>=g.up)||GRADES[
 const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts'))Gr.map.set(a.id,a.grade||'new');}catch(e){}}};
 // 직접 만든 악보(✏️)를 공유 폴더에 올린 개수 — 삭제된 것 빼고, 같은 제목은 한 번만
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
+// 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
+// 지금은 광고 회사(애드센스 등) 계약이 없어 사이트 자체 홍보 광고를 돌린다 → 나중에 ADS 목록 대신 광고 코드를 넣으면 됨
+const AD_SECS=5,AD_EVERY_OPEN=2;
+const ADS=[
+  {art:'✏️',bg:'linear-gradient(135deg,#3a2a12,#6b4310)',title:'악보를 직접 만들어 보세요',text:'오선을 눌러 음표를 놓으면 바로 악보가 돼요. 만든 악보를 공유하면 등급도 올라가요.',go:'악보 만들기',fn:()=>$('#makeBtn').click()},
+  {art:'🥁',bg:'linear-gradient(135deg,#12283a,#10456b)',title:'가상 드럼으로 연습하기',text:'만든 드럼 악보를 재생하면 칠 북에 불이 들어와요. 직접 눌러서 쳐 볼 수도 있어요.',go:'드럼 열기',fn:()=>$('#kitBtn').click()},
+  {art:'👑',bg:'linear-gradient(135deg,#2c1a3d,#5b2e86)',title:'프리미어는 광고가 없어요',text:'직접 만든 악보를 100개 공유하면 결제 없이 프리미어가 돼요. 악보 50개 저장 + 광고 없음!',go:'내 등급 보기',fn:()=>openAuth()},
+  {art:'📂',bg:'linear-gradient(135deg,#1a3324,#1f6b45)',title:'공유 폴더에 악보를 올려 보세요',text:'📤 공유를 누르면 모든 회원이 내 악보를 볼 수 있어요. 직접 만든 악보는 등급 개수에도 들어가요.',go:'알겠어요',fn:()=>{}},
+];
+const Ads={n:0,timer:null,
+  free:()=>!Auth.id||isAdmin()||!!Auth.admin||!!myGrade().noAds,
+  key:()=>'scoreflip-adopen:'+Auth.id,
+  opened(){if(this.free())return;let c=0;try{c=(+localStorage.getItem(this.key())||0)+1;localStorage.setItem(this.key(),c);}catch(e){c=++this.n;}
+    if(c%AD_EVERY_OPEN===0)this.show();},
+  saved(){if(!this.free())this.show();},
+  show(){const a=ADS[Math.floor(Math.random()*ADS.length)],B=$('#adBox'),X=$('#adClose');
+    $('#adArt').textContent=a.art;$('#adArt').style.background=a.bg;$('#adTitle').textContent=a.title;$('#adText').textContent=a.text;$('#adGo').textContent=a.go;
+    $('#adGo').onclick=()=>{if(X.disabled)return;this.close();a.fn();};$('#adGo').disabled=true;
+    B.classList.remove('hide');let s=AD_SECS;X.disabled=true;X.textContent=s;clearInterval(this.timer);
+    this.timer=setInterval(()=>{s--;if(s>0){X.textContent=s;return;}clearInterval(this.timer);X.disabled=false;X.textContent='✕ 닫기';$('#adGo').disabled=false;},1000);},
+  close(){clearInterval(this.timer);$('#adBox').classList.add('hide');},
+};
+$('#adClose').addEventListener('click',()=>{if(!$('#adClose').disabled)Ads.close();});
+$('#adGrade').addEventListener('click',()=>{if($('#adClose').disabled)return;Ads.close();openAuth();});
 // 자동 승급: 올린 개수로 받을 등급이 지금보다 높을 때만 올린다 (내리지는 않음 — 내리는 건 관리자)
 async function claimGrade(quiet){
   if(!Auth.id||isAdmin()||Auth.admin)return; // 관리자 계정 전환 중엔 서버가 관리자로 보니 건너뜀
@@ -2136,6 +2179,7 @@ async function saveScore(){
       Cur.id=await createScore(scoreName(S.srcFiles),S.srcFiles,curState());
     }
     Cur.dirty=false;toast('💾 저장했어요. ‘← 목록’에서 다시 열 수 있어요',2400);
+    Ads.saved(); // 새 회원·일반 등급: 저장할 때마다 광고
   }catch(e){console.error(e);toast('저장하지 못했어요: '+(e.message||e.code||e),4000);}
   saving=false;$('#saveBtn').disabled=false;updateSaveBtn();
 }
@@ -2212,7 +2256,7 @@ function gradeGuideHTML(cur,n){
     +GRADES.map(x=>`<tr${x.k===cur?' class="on"':''}><td><b style="color:${x.color}">${esc(x.name)}</b></td><td>${esc(x.perks)}</td><td>${howTo(x)}</td></tr>`).join('')+'</table>'
     +'<div class="ghelp">• <b>✏️ 악보 만들기</b>로 직접 만든 악보를 열고 <b>📤 공유</b>를 누르면 1개로 세요. 공유 폴더에서 지운 악보, 제목이 같은 악보, 사진·PDF 악보는 세지 않아요.<br>'
     +'• 개수가 차면 공유하는 순간 <b>자동으로 승급</b>돼요. 한 번 오른 등급은 공유한 악보를 지워도 내려가지 않아요 (관리자만 내릴 수 있어요).<br>'
-    +'• 등급마다 저장할 수 있는 악보 개수가 달라요 (새 회원 1 · 일반-기본 5 · 일반-프리미어 10 · 일반-VIP 20 · 프리미어 50 · VIP 무제한). <b>VIP</b>는 다른 회원이 저장한 악보까지 열어 볼 수 있어요. 이미 저장한 악보는 등급이 낮아져도 그대로 남아요.'
+    +'• 등급마다 저장할 수 있는 악보 개수가 달라요 (새 회원 1 · 일반-기본 5 · 일반-프리미어 10 · 일반-VIP 20 · 프리미어 50 · VIP 무제한). <b>VIP</b>는 다른 회원이 저장한 악보까지 열어 볼 수 있어요.<br>• 새 회원·일반 등급은 악보를 <b>2개 열 때마다</b>, 악보를 <b>저장할 때마다</b> 광고가 나와요. <b>프리미어·VIP</b>는 광고가 없어요. 이미 저장한 악보는 등급이 낮아져도 그대로 남아요.'
     +(n!=null?`<br>• 지금까지 직접 만들어 공유한 악보: <b>${n}개</b>`:'')+'</div>';
 }
 function renderMeGrade(n){
@@ -2991,7 +3035,7 @@ $('#ytSide').addEventListener('click',()=>$('#ytWrap').classList.toggle('left'))
 window.addEventListener('resize',()=>{layoutPaged();follow(true);drawHL();});
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input:not([type=range]),select,textarea'))return;
-  if(!$('#maker').classList.contains('hide')||!$('#auth').classList.contains('hide'))return; // 악보 만들기·로그인 창이 떠 있으면 재생 단축키 끔
+  if(!$('#maker').classList.contains('hide')||!$('#auth').classList.contains('hide')||!$('#adBox').classList.contains('hide'))return; // 악보 만들기·로그인·광고 창이 떠 있으면 재생 단축키 끔
   if(e.code==='Space'){e.preventDefault();togglePlay();}
   else if(e.key==='['){nudge(-0.05);}
   else if(e.key===']'){nudge(0.05);}
