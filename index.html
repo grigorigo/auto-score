@@ -242,7 +242,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 #kit{position:fixed;left:12px;bottom:46px;z-index:13;width:min(360px,calc(100vw - 24px));background:rgba(28,26,23,.95);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
 .kithead{display:flex;align-items:center;gap:8px;padding:6px 8px 4px 12px}
 .kithead b{white-space:nowrap}
-.kithead .lbl{flex:1;font-size:11px;line-height:1.35}
+.kithead .lbl{flex:1;min-width:0;font-size:11px;line-height:1.35;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 #kitSvg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none}
 #kitSvg .pc{cursor:pointer}
 #kitSvg .drum circle{fill:#3b362f;stroke:#8a7f70;stroke-width:3}
@@ -656,7 +656,8 @@ function analyzeImage(data,w,h){
     good.forEach((v,i)=>{if(v&&g0<0)g0=i;if(!v&&g0>=0){groups.push([g0,i-1]);g0=-1;}});if(g0>=0)groups.push([g0,good.length-1]);
     const bars=groups.filter(([a,b])=>b-a+1>=0.15*sp&&b-a+1<=0.95*sp);
     st.drum=false;
-    for(let i=0;i+1<bars.length;i++){const gap=bars[i+1][0]-bars[i][1]-1;if(gap>=0.15*sp&&gap<=1.6*sp){st.drum=true;break;}}
+    // 두 막대 사이 틈은 글꼴에 따라 아주 좁을 수 있음(0.1칸, 1~2픽셀)
+    for(let i=0;i+1<bars.length;i++){const gap=bars[i+1][0]-bars[i][1]-1;if(gap>=Math.max(1,0.08*sp)&&gap<=1.6*sp){st.drum=true;break;}}
   }
   // 5) 왼쪽 세로선이나 마디선으로 이어진 단끼리 한 시스템(줄)으로 묶기
   const connected=(a,b)=>{
@@ -673,6 +674,138 @@ function analyzeImage(data,w,h){
     if(k>0&&connected(staves[k-1],staves[k]))groups[groups.length-1].push(staves[k]);
     else groups.push([staves[k]]);
   }
+  // 6) 드럼 음표 읽기 — 오선 자리(p: 0 맨 윗줄, 반 칸마다 +1)마다 채운 머리(●)와 × 머리를 찾는다
+  //    결과: 마디마다 {A,B(마디선 x),rs,re,first,sim(같은 마디 반복 %),cols:[{x,ns:[{p,x?}]}]} — 박 위치는 dnQuantize가 정함
+  const readNotes=(st,pts,rep)=>{
+    const sp=st.sp,ly=st.lines.map(l=>l.y);
+    const yOf=p=>{const k=Math.max(0,Math.min(3,Math.floor(p/2)));return ly[k]+(p/2-k)*(ly[k+1]-ly[k]);};
+    const isLR=new Uint8Array(h);for(const L of st.lines)for(let y=L.a;y<=L.b;y++)isLR[y]=1;
+    const P0=-4,P1=11,xA=Math.max(0,Math.floor(pts[0])),xB=Math.min(w-1,Math.ceil(pts[pts.length-1]));
+    const yT=Math.max(0,Math.floor(yOf(P0)-sp)),yBt=Math.min(h-1,Math.ceil(yOf(P1)+sp)),W1=xB-xA+2;
+    // 줄마다 누적합 (빠른 밀도 계산)
+    const pre=[];for(let y=yT;y<=yBt;y++){const a=new Int32Array(W1);let s=0;const o=y*w;for(let x=xA;x<=xB;x++){s+=dark[o+x];a[x-xA+1]=s;}pre[y-yT]=a;}
+    const rowSum=(y,xa,xb)=>{xa=Math.max(xA,xa);xb=Math.min(xB,xb);if(xb<xa||y<yT||y>yBt)return 0;const a=pre[y-yT];return a[xb-xA+1]-a[xa-xA];};
+    const cxr=Math.max(2,Math.round(sp*.32)),cyr=Math.max(1,Math.round(sp*.2)),R=Math.max(2,sp*.4);
+    const dens=(x,y)=>{let c=0,n=0,c2=0,n2=0;for(let yy=y-cyr;yy<=y+cyr;yy++){const s=rowSum(yy,x-cxr,x+cxr);c2+=s;n2+=2*cxr+1;if(!isLR[yy]){c+=s;n+=2*cxr+1;}}return n?c/n:c2/n2;};
+    const runH=(x,y)=>{let a=0,b=0;while(a<3*sp&&D(x-a-1,y))a++;while(b<3*sp&&D(x+b+1,y))b++;return D(x,y)?a+b+1:0;};
+    const runV=(x,y)=>{let a=0,b=0;while(a<3*sp&&D(x,y-a-1))a++;while(b<3*sp&&D(x,y+b+1))b++;return D(x,y)?a+b+1:0;};
+    const Dh=(x,y)=>D(x,y)||D(x-1,y)||D(x+1,y);
+    const cand=[];
+    for(let p=P0;p<=P1;p++){
+      const y0=Math.round(yOf(p)),okF=new Float32Array(xB-xA+1);
+      for(let x=xA+2;x<=xB-2;x++){
+        if(!D(x,y0)&&!D(x,y0-1)&&!D(x,y0+1))continue;
+        // 채운 머리: 속이 꽉 차고, 가로 0.75~2.1칸·세로 0.62~1.55칸 (빔·기둥·쉼표·점은 걸러짐)
+        const dd=dens(x,y0);
+        // 가운데에서 위·아래·왼쪽·오른쪽으로 0.3칸 떨어진 네 점: 채운 머리는 다 어둡고, × 머리는 비어 있다
+        const my=Math.max(2,Math.round(sp*.3)),mids=[[x,y0-my],[x,y0+my],[x-my,y0],[x+my,y0]];
+        let mDark=0,mLight=0,mDarkX=0;for(const [u,v] of mids){if(isLR[v])continue;if(D(u,v)){mDark++;if(runH(u,v)<1.2*sp)mDarkX++;}else mLight++;}  // 덧줄(크래시)에 걸린 점은 × 판정에서 뺌
+        if(dd>=0.78&&mLight===0){
+          let yr=y0;if(isLR[yr])for(let k=1;k<=cyr+1;k++){if(!isLR[y0-k]){yr=y0-k;break;}if(!isLR[y0+k]){yr=y0+k;break;}}
+          const hx=runH(x,yr),vy=runV(x,y0);
+          // 머리는 가운데 위아래(±0.22칸)에서도 넓다 — 쉼표 획·박자표 숫자·꼬리는 거기서 얇아짐
+          const q2=Math.max(1,Math.round(sp*.22)),wOk=yy=>{for(let k=0;k<=2;k++)for(const v of [yy+k,yy-k])if(!isLR[v])return runH(x,v)>=0.55*sp;return true;};
+          if(!wOk(y0-q2)||!wOk(y0+q2))continue;
+          // 세로로 길면(한 칸 차이로 쌓인 화음: 플로어+베이스 등) 머리가 넓을 때만 인정 — 4분쉼표·막대는 좁다
+          if(hx>=0.75*sp&&hx<=8*sp&&vy>=0.62*sp&&(vy<=1.55*sp||(vy<=2.7*sp&&hx>=0.95*sp))){okF[x-xA]=dd;continue;}
+        }
+        // × 머리: 두 대각선이 모두 어둡고, 위·아래 가운데는 비어 있음
+        if(dd<0.85&&mLight>=2&&mDarkX===0){
+          for(const yc of [y0-1,y0,y0+1]){
+            if(!D(x,yc))continue;
+            let a=0,b=0,n=0,ha=[0,0],hb=[0,0];
+            for(let s=-R;s<=R;s+=1){const ix=Math.round(x+s),u=Math.round(yc+s),v=Math.round(yc-s);
+              const da=Dh(ix,u),db=Dh(ix,v);a+=da;b+=db;n++;const hf=s<0?0:1;ha[hf]+=da;hb[hf]+=db;}
+            const half=n/2;
+            if(a/n<0.78||b/n<0.78||Math.min(ha[0],ha[1],hb[0],hb[1])<half*0.6)continue;
+            const tp=Math.round(yc-R),bt=Math.round(yc+R);
+            const stemAt=(yy,dy)=>!isLR[yy]&&D(x,yy)&&D(x,yy+dy)&&runH(x,yy)<1.2*sp&&runH(x,yy+dy)<1.2*sp;
+            if(stemAt(tp,-1)||stemAt(bt,1))continue;   // 기둥이 지나감 (덧줄은 빼고)
+            if(runV(x,yc)>1.3*sp)continue;
+            // 네 팔 끝 중 셋 이상이 긴 세로줄(음자리표 막대·겹세로줄)의 일부면 × 가 아님 (기둥이 한쪽 팔을 지나가는 글꼴은 괜찮음)
+            const q=Math.round(R*.7);if([[x-q,yc-q],[x+q,yc-q],[x-q,yc+q],[x+q,yc+q]].filter(([u,v])=>runV(u,v)>0.8*sp).length>=2)continue;
+            // × 는 0.45칸 안에서 끝난다: 대각선을 더 늘인 자리(0.75칸)는 대부분 비어 있어야 (4분쉼표 지그재그는 이어짐)
+            const f=Math.round(sp*.75);if([[x-f,yc-f],[x+f,yc-f],[x-f,yc+f],[x+f,yc+f]].filter(([u,v])=>D(u,v)&&!isLR[v]).length>1)continue;
+            cand.push({x,p,s:(a+b)/(2*n),k:1});break;
+          }
+        }
+      }
+      // 채운 머리: 속이 꽉 찬 x가 이어진 구간 하나 = 머리 하나 (16분이 촘촘해 머리끼리 붙으면 길이로 개수를 나눔)
+      for(let i=0;i<okF.length;){
+        if(!okF[i]){i++;continue;}let j=i,s=0;while(j<okF.length&&okF[j]){s+=okF[j];j++;}
+        const Lr=j-i,k=Math.max(1,Math.round((Lr+0.5*sp)/(1.15*sp))),a0=xA+i+0.3*sp,a1=xA+j-1-0.3*sp;
+        if(Lr>=Math.max(1,0.12*sp))for(let q=0;q<k;q++)cand.push({x:Math.round(k>1?a0+q*(a1-a0)/(k-1):(xA+i+xA+j-1)/2),p,s:s/Lr,k:0});
+        i=j;
+      }
+    }
+    // 겹치는 후보 정리: 가까운(가로 0.6칸, 위아래 반 칸) 것 중 점수가 높은 것만
+    cand.sort((a,b)=>b.s-a.s||a.k-b.k);
+    const heads=[];
+    for(const c of cand){if(heads.some(o=>Math.abs(o.x-c.x)<0.65*sp&&Math.abs(o.p-c.p)<=1))continue;heads.push(c);}
+    heads.sort((a,b)=>a.x-b.x);
+    // 음표 길이 힌트: 위로 뻗은 기둥(손)·아래로 뻗은 기둥(발) 끝의 빔·꼬리 개수 → 0개 4분(4칸), 1개 8분(2), 2개 이상 16분(1). 가장 짧은 것
+    const stemDur=(xc,yTop,yBot)=>{
+      const ds=[];
+      for(const dir of [-1,1]){
+        const y0=Math.round(dir<0?yTop:yBot);let best=0,bx=-1;
+        for(let sx=Math.round(xc+dir*-0.2*sp);dir<0?sx<=Math.round(xc+0.9*sp):sx>=Math.round(xc-0.9*sp);sx+=dir<0?1:-1){
+          let L=0,miss=0;for(let y=y0;Math.abs(y-y0)<7*sp;y+=dir){if(D(sx,y)||D(sx-1,y)&&D(sx+1,y)){L+=1+miss;miss=0;}else if(++miss>1)break;}
+          if(L>best){best=L;bx=sx;}
+        }
+        if(best<2.2*sp)continue;
+        const tip=y0+dir*best,cnt=side=>{let n=0,run=0;const xs=Math.round(bx+side*0.35*sp);
+          for(let k=-Math.round(0.3*sp);k<=Math.round(2.6*sp);k++){const y=tip-dir*k;if(D(xs,y))run++;else{if(run>=Math.max(1,0.2*sp))n++;run=0;}}
+          if(run>=Math.max(1,0.2*sp))n++;return n;};
+        const nb=Math.max(cnt(-1),cnt(1));ds.push(nb>=2?1:nb===1?2:4);
+      }
+      return ds.length?Math.min(...ds):0;
+    };
+    // 점음표: 머리 오른쪽 0.8~1.3칸, 같은 칸(줄 위 머리면 바로 위 칸)에 작은 둥근 점
+    const hasDot=(xc,p)=>{
+      const yd=Math.round(yOf(p%2===0?p-1:p)),r=Math.max(1,Math.round(sp*.13)),rr=Math.max(r+2,Math.round(sp*.34));
+      for(let cx=Math.round(xc+0.8*sp);cx<=Math.round(xc+1.3*sp);cx++)for(const cy of [yd-1,yd,yd+1]){
+        let c=0,n=0;for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){n++;c+=D(x,y);}
+        if(c/n<0.7)continue;
+        let ring=0,rn=0;for(let y=cy-rr;y<=cy+rr;y++)for(let x=cx-rr;x<=cx+rr;x++){if(Math.max(Math.abs(x-cx),Math.abs(y-cy))<rr-1||isLR[y])continue;
+          rn++;if(D(x,y)&&runV(x,y)<0.8*sp)ring++;}
+        if(ring<=rn*0.12)return true;
+      }
+      return false;
+    };
+    const out=[];
+    for(let i=0;i<pts.length-1;i++){
+      const A=pts[i],B=pts[i+1],hs=heads.filter(o=>o.x>A+0.4*sp&&o.x<B-0.4*sp),cols=[];
+      for(const o of hs){const c=cols[cols.length-1];
+        if(c&&o.x-c.xs[c.xs.length-1]<=0.7*sp){c.xs.push(o.x);if(!c.ns.some(n=>n.p===o.p))c.ns.push(o.k?{p:o.p,x:1}:{p:o.p});}
+        else cols.push({xs:[o.x],ns:[o.k?{p:o.p,x:1}:{p:o.p}]});}
+      const m={A:Math.round(A),B:Math.round(B),cols:cols.map(c=>{const x=Math.round(c.xs.reduce((a,b)=>a+b,0)/c.xs.length),ns=c.ns.sort((a,b)=>a.p-b.p),o={x,ns};
+        const d=stemDur(x,yOf(ns[0].p),yOf(ns[ns.length-1].p));if(d)o.d=d;if(ns.some(n=>!n.x&&hasDot(x,n.p)))o.dot=1;return o;})};
+      // 쉼표: 오선 안쪽에 머리·기둥이 아닌 덩어리 → 음 없는 칸으로 넣어 박 위치를 잡는 기준점으로 씀
+      {const ya=Math.round(yOf(0.6)),yb=Math.round(yOf(7.4)),xa=Math.round(A+(rep[i]&2?2.4:0.6)*sp),xb=Math.round(B-(rep[i+1]&1?2.2:0.6)*sp);
+        const x0r=i===0&&cols.length?Math.round(cols[0].xs[0]+0.9*sp):xa;
+        const MW=Math.max(0,xb-x0r+1),MH=yb-ya+1,mask=new Uint8Array(MW*MH);
+        for(const o of hs){const yc=yOf(o.p);for(let y=Math.max(ya,Math.round(yc-0.65*sp));y<=Math.min(yb,Math.round(yc+0.65*sp));y++)
+          for(let x=Math.max(x0r,Math.round(o.x-0.8*sp));x<=Math.min(xb,Math.round(o.x+0.8*sp));x++)mask[(y-ya)*MW+x-x0r]=1;}
+        const prof=[];for(let x=x0r;x<=xb;x++){let c=0,t=1e9,b=-1;for(let y=ya;y<=yb;y++){if(isLR[y]||!D(x,y)||mask[(y-ya)*MW+x-x0r])continue;c++;if(y<t)t=y;b=y;}prof.push({x,c,t,b});}
+        const rs=[];
+        for(let k=0;k<prof.length;){if(prof[k].c<0.22*sp){k++;continue;}let j=k,mx=0,t=1e9,b=-1;while(j<prof.length&&prof[j].c>=0.22*sp){mx=Math.max(mx,prof[j].c);t=Math.min(t,prof[j].t);b=Math.max(b,prof[j].b);j++;}
+          const wd=j-k,cx=prof[k].x+(wd-1)/2;
+          // 음표 바로 옆(1.5칸 안) 쉼표는 다른 성부라 비켜 그린 것일 때가 많아 박 기준으로 안 씀
+          if(wd>=0.3*sp&&wd<=1.7*sp&&mx>=0.4*sp&&b-t>=0.4*sp&&!m.cols.some(c=>Math.abs(c.x-cx)<1.5*sp))rs.push({x:Math.round(cx),ns:[],r:1,...(b-t>=2.2*sp?{d:4}:{})});
+          k=j;}
+        if(rs.length&&m.cols.length){m.cols.push(...rs);m.cols.sort((a,b)=>a.x-b.x);}}
+      if(rep[i]&2)m.rs=1;if(rep[i+1]&1)m.re=1;if(i===0)m.first=1;
+      // 음표가 하나도 없고 가운데에 / 모양(%)이 있으면 '앞 마디 그대로'
+      if(!cols.length){
+        const mx=(A+B)/2;let up=[0,0],dn=[0,0];
+        for(let y=Math.round(yOf(1.5));y<=Math.round(yOf(6.5));y++){if(isLR[y])continue;const lo=y>yOf(4);
+          for(let x=Math.round(mx-1.6*sp);x<=Math.round(mx+1.6*sp);x++)if(D(x,y)){if(lo){dn[0]++;dn[1]+=x;}else{up[0]++;up[1]+=x;}}}
+        if(up[0]>sp*sp*.12&&dn[0]>sp*sp*.12&&up[1]/up[0]-dn[1]/dn[0]>0.35*sp)m.sim=1;
+      }
+      out.push(m);
+    }
+    return out;
+  };
   const systems=[];
   for(const S0 of groups){
     // 드럼 줄이 있으면 그 줄만 기준으로(멜로디 줄은 무시)
@@ -775,9 +908,55 @@ function analyzeImage(data,w,h){
     const lanes=drumIdx.length>1?S.map(st=>({top:st.top,bottom:st.bottom})):undefined;
     // 한 줄에 묶인 모든 단(악기)의 위치 — '악기 줄 고르기'로 피아노·기타·보컬 등 원하는 단만 따라갈 때 쓴다
     const staves=S0.map(st=>({top:st.top,bottom:st.bottom,drum:!!st.drum}));
-    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',staves,...(lanes?{lanes}:{})});
+    // 드럼 음표: 드럼 단마다(1절·2절) 마디별 '같은 순간에 치는 음표 묶음'
+    const dn=drumIdx.length?S.map(st=>readNotes(st,pts,rep)):undefined;
+    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',staves,...(lanes?{lanes}:{}),...(dn?{dn}:{})});
   }
   return {systems,staves:staves.length,thr};
+}
+
+/* 읽은 드럼 음표 묶음(cols)의 가로 위치 → 마디 안 16분 칸(t).
+   악보는 박 길이에 비례해 띄우지 않으므로(16분은 좁게, 4분은 넓게) 간격 = U·(칸 수)^α 로 보고
+   U·α와 칸 배치를 함께 골라 오차가 가장 작은 것을 쓴다 (동적 계획법). 정박(8분 칸)을 살짝 우선 */
+function dnQuantize(m,slots,sp){
+  if(m.sim||!m.cols||!m.cols.some(c=>c.ns.length))return [];
+  if(m.cols.length>slots)m={...m,cols:m.cols.filter(c=>c.ns.length)};
+  const xs=m.cols.map(c=>c.x),n=xs.length;
+  // 칸보다 음이 많으면(32분 등) 순서대로 고르게
+  if(n>slots){return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:Math.min(slots-1,Math.floor(k*slots/n)),p:q.p,...(q.x?{x:1}:{})})));}
+  const Xs=m.A+sp*(m.rs?2.6:1.3),Xe=m.B+sp*(m.re?-1.0:0.2);
+  const prior=t=>t%2?0.012:t%4?0.004:0;
+  // 빔·꼬리로 읽은 길이(d)와 다음 음까지의 칸 수가 다르면 벌점 (길면 쉼표가 있다는 뜻이라 조금, 짧으면 다른 성부라 조금)
+  const hint=(k,dl)=>{const c=m.cols[k],d=c.d;return !d||dl===d||(c.dot&&dl===d*1.5)?0:dl>d?0.12:0.03;};
+  let best=null;
+  for(const al of [0.45,0.55,0.7,0.85,1]){
+    const pw=[0];for(let d=1;d<=slots;d++)pw.push(Math.pow(d,al));
+    for(let U=sp*0.6;U<=sp*14;U*=1.04){
+      const gc=(g,d)=>{const e=(g-U*pw[d])/(U*pw[d]);return e*e;};
+      // cost[k][t]
+      let cur=new Float64Array(slots).fill(Infinity),from=[];
+      for(let t=0;t<slots;t++){
+        const c0=m.first?0.06*t:(t===0?Math.pow((xs[0]-Xs)/U,2)*0.5:0.5*gc(xs[0]-Xs,t));
+        cur[t]=c0+prior(t);
+      }
+      for(let k=1;k<n;k++){
+        const nx=new Float64Array(slots).fill(Infinity),fr=new Int8Array(slots).fill(-1),g=xs[k]-xs[k-1];
+        // 쉼표 칸은 옆 음표와 같은 순간일 수 있음(두 성부: 쉼표를 옆으로 비켜 그림) → 칸 수 0도 허용
+        const rz=m.cols[k].r||m.cols[k-1].r;
+        for(let t=rz?0:k;t<=slots-1;t++){
+          for(let s=0;s<=t;s++){if(cur[s]===Infinity)continue;const dl=t-s;if(!dl&&!rz)continue;
+            const v=cur[s]+(dl?gc(g,dl)+hint(k-1,dl):0.04+Math.pow(g/U,2)*0.1);if(v<nx[t]){nx[t]=v;fr[t]=s;}}
+          nx[t]+=prior(t);
+        }
+        from.push(fr);cur=nx;
+      }
+      for(let t=0;t<slots;t++){
+        if(cur[t]===Infinity)continue;const v=cur[t]+0.5*gc(Xe-xs[n-1],slots-t)+hint(n-1,slots-t)*0.6;
+        if(!best||v<best.v){const ts=[t];for(let k=n-2;k>=0;k--)ts.unshift(from[k][ts[0]]);best={v,ts};}
+      }
+    }
+  }
+  return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{})})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
 }
 
 /* 테스트용 예제 악보를 그린다 (mk(w,h) → canvas) */
@@ -1138,9 +1317,10 @@ function loadImage(f){
   });
 }
 // pre: 사이트에서 만든 악보처럼 줄·마디 위치를 이미 아는 경우 쪽별 systems 목록 (그림 인식을 건너뜀)
+const DNC=new Map();   // 사진 악보에서 읽은 드럼 음표 → 16분 칸 계산 결과 캐시 (readMeasure)
 async function setPages(canvases,pre){
   stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
-  S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';
+  S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();
   for(let i=0;i<canvases.length;i++){
     $('#busy').textContent=`악보 인식 중… (${i+1}/${canvases.length})`;
     await new Promise(r=>setTimeout(r,0));
@@ -1161,10 +1341,13 @@ async function setPages(canvases,pre){
   if(drums)S.systems.forEach(s=>{if(s.kind!=='drum'){s.excluded=true;s.auto='melody';skipped++;}});
   rebuild();if(!pre)assignVoltas();rebuild();applyView();follow(true);updateSaveBtn();
   const tot=S.measures.length,reps=S.measures.filter(m=>m.repEnd).length;
+  updateCreatedUI();
   Ads.opened(); // 새 회원·일반 등급: 악보 2개 열 때마다 광고
   if(pre)return;
   if(!tot)toast('악보 줄을 찾지 못했어요. 마디 편집에서 줄을 직접 만들 수 있어요.',5000);
-  else toast((drums?`드럼 줄 ${drums}개만 따라가요`+(skipped?` (멜로디 등 ${skipped}줄은 건너뜀)`:''):`${S.pages.length}쪽 · ${S.systems.length}줄`)+` · ${tot}마디`+(reps?` · 도돌이표 ${reps}곳 → 연주 ${NO()}마디`:'')+`. 틀린 곳은 ‘마디 편집’에서 고치세요.`,6500);
+  else{const nn=readNoteCount();
+    toast((drums?`드럼 줄 ${drums}개만 따라가요`+(skipped?` (멜로디 등 ${skipped}줄은 건너뜀)`:''):`${S.pages.length}쪽 · ${S.systems.length}줄`)+` · ${tot}마디`+(reps?` · 도돌이표 ${reps}곳 → 연주 ${NO()}마디`:'')
+      +(nn?` · 드럼 음표 ${nn}개 읽음(🥁 불빛·🔊 악보 소리)`:'')+`. 틀린 곳은 ‘마디 편집’에서 고치세요.`,6500);}
 }
 // 인식된 괄호 → 1·2번 표시 (규칙은 voltaMarks)
 function assignVoltas(){
@@ -1197,7 +1380,7 @@ function rebuild(){
   S.systems.forEach((sy,si)=>{fixArrays(sy);if(sy.excluded)return;
     for(let i=0;i<sy.points.length-1;i++)S.measures.push({s:si,i,x0:sy.points[i],x1:sy.points[i+1],
       repStart:!!(sy.rep[i]&2),repEnd:!!(sy.rep[i+1]&1),volta:sy.volta[i]||0});});
-  S.order=expandOrder(S.measures);markDirty();
+  S.order=expandOrder(S.measures);markDirty();S.hasRN=null;DNC.clear();
   // 연주 순서에서 각 자리가 그 마디의 몇 번째 연주인지 (1절=0, 2절=1 …) → 드럼 단이 여러 개인 줄에서 어느 단을 칠지
   {const cnt=new Map();S.pass=S.order.map(mi=>{const c=cnt.get(mi)||0;cnt.set(mi,c+1);return c;});}
   if(cur){const pi=S.measures.findIndex(m=>S.systems[m.s]===S.systems[cur.s]&&m.i===cur.i);
@@ -2196,7 +2379,11 @@ const curState=()=>({systems:S.systems,bpm:S.bpm,beats:S.beats,pages:S.pages.len
 function applyState(st){
   if(!st)return;Cur.quiet=true;
   try{
-    if(Array.isArray(st.systems)&&st.pages===S.pages.length&&st.systems.length){S.systems=JSON.parse(JSON.stringify(st.systems));S.pos=0;rebuild();applyView();}
+    if(Array.isArray(st.systems)&&st.pages===S.pages.length&&st.systems.length){
+      const fresh=S.systems,ns=JSON.parse(JSON.stringify(st.systems));
+      // 드럼 음표 읽기 전에 저장한 악보: 방금 인식한 같은 줄(같은 쪽·비슷한 높이·같은 마디 수)의 음표를 붙여 줌
+      for(const sy of ns)if(!sy.dn){const f=fresh.find(o=>o.dn&&o.page===sy.page&&Math.abs(o.top-sy.top)<(sy.sp||10)*2&&o.points.length===sy.points.length);if(f)sy.dn=f.dn;}
+      S.systems=ns;S.pos=0;DNC.clear();rebuild();applyView();}
     if(st.beats){S.beats=st.beats;bs.value=S.beats;buildBeatDots();}
     if(st.bpm)setBpm(st.bpm,true);
   }finally{Cur.quiet=false;Cur.dirty=false;updateSaveBtn();}
@@ -2241,7 +2428,7 @@ async function saveScore(){
 async function goHome(){
   if(Cur.id&&Cur.dirty&&Auth.id)await saveScore(); // 저장해 둔 악보의 바뀐 편집은 자동으로 저장
   stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;S.created=null;updateCreatedUI();
-  S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';hl.rect.remove();hl.head.remove();
+  S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();hl.rect.remove();hl.head.remove();
   rebuild();updateStatus();updateSaveBtn();
   $('#empty').classList.remove('hide');renderSaved();
 }
@@ -2821,28 +3008,51 @@ async function openCreated(sf,file,saved,keep){
   if(keptId){Cur.id=keptId;Cur.filesChanged=true;Cur.dirty=true;}
   updateSaveBtn();updateCreatedUI();$('#busy').classList.remove('show');
 }
+// ---------- 연주 순서 j번째 마디의 음표 (만든 악보 = 데이터 그대로 / 사진·PDF 드럼 악보 = 그림에서 읽은 것) ----------
+const noteSlots=()=>S.created?S.created.slots:S.beats*4;
+function readMeasure(mi,lane,depth){
+  const m=S.measures[mi];if(!m)return [];
+  const sy=S.systems[m.s];if(!sy||!sy.dn||sy.excluded)return [];
+  const L=sy.dn[Math.min(lane,sy.dn.length-1)];if(!L||L.length!==sy.points.length-1)return [];  // 마디를 고쳐서 개수가 달라지면 못 씀
+  const dm=L[m.i];if(!dm)return [];
+  if(dm.sim)return depth<8&&mi>0?readMeasure(mi-1,lane,depth+1):[];   // % = 앞 마디 그대로
+  const slots=noteSlots(),key=`${m.s}:${lane}:${m.i}:${slots}`;
+  if(!DNC.has(key))DNC.set(key,dnQuantize(dm,slots,sy.sp));
+  return DNC.get(key);
+}
+function notesAt(j){
+  if(S.created)return S.created.byMeasure[S.order[j]]||[];
+  const mi=S.order[j];if(mi==null)return [];
+  return readMeasure(mi,(S.pass&&S.pass[j])||0,0);
+}
+const hasReadNotes=()=>!S.created&&(S.hasRN??=S.systems.some(sy=>!sy.excluded&&sy.dn&&sy.dn.some(L=>L.some(m=>m.cols&&m.cols.some(c=>c.ns.length)))));
+const readNoteCount=()=>S.systems.reduce((a,sy)=>a+(sy.excluded||!sy.dn?0:sy.dn.reduce((b,L)=>b+L.reduce((c,m)=>c+(m.cols||[]).reduce((d,q)=>d+q.ns.length,0),0),0)),0);
+const playsDrum=()=>S.created?S.created.sf.inst==='drum':hasReadNotes();
 function updateCreatedUI(){
+  const any=!!S.created||hasReadNotes();
   $('#makeBtn').textContent=S.created?'✏️ 이 악보 고치기':'✏️ 악보 만들기';
-  $('#noteSndBtn').classList.toggle('hide',!S.created);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
+  $('#noteSndBtn').classList.toggle('hide',!any);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
   $('#kitNote').textContent=S.created?.sf.inst==='drum'?'재생하면 칠 북·심벌에 불이 들어와요. 눌러서 직접 칠 수도 있어요'
-    :'눌러서 직접 칠 수 있어요. 불빛은 ‘✏️ 악보 만들기’로 만든 드럼 악보를 재생할 때 나와요 (사진 악보는 음표를 못 읽어요)';
+    :hasReadNotes()?'재생하면 악보에서 읽은 북·심벌에 불이 들어와요. 사진 악보는 가끔 틀릴 수 있어요. 눌러서 직접 칠 수도 있어요'
+    :'눌러서 직접 칠 수 있어요. 불빛은 드럼 악보(사진·PDF·✏️ 만든 악보)를 재생할 때 나와요';
 }
 
 // ---------- 만든 악보의 음표 소리 (메트로놈과 같은 방식으로 미리 예약) ----------
 const NQ={j:null,s:0};
 function noteSchedule(){
-  const c=S.created;if(!c||!S.noteSound||!ac||ac.state!=='running'){NQ.j=null;return;}
+  const c=S.created;if(!(c||hasReadNotes())||!S.noteSound||!ac||ac.state!=='running'){NQ.j=null;return;}
+  const inst=c?c.sf.inst:'drum';
   let pos0,timeOf;
   if(synced()&&M.playing()){const mt=mediaNow(),r=M.rate()||1;pos0=Math.max(posFromSong(mt),SG.startPos);timeOf=p=>ac.currentTime+(songTimeOf(p)-mt)/r;}
   else if(S.playing&&A&&!songOn()&&!A.perf){pos0=Math.max(posAt(now()),A.startPos);timeOf=p=>A.t0+A.countSec+(p-A.startPos)*spm();}
   else{NQ.j=null;return;}
-  const slots=c.slots,n=NO();
+  const slots=noteSlots(),n=NO();
   if(NQ.j===null){let j=Math.floor(pos0),s=Math.ceil((pos0-j)*slots-1e-6);if(s>=slots){j++;s=0;}NQ.j=j;NQ.s=s;}
   for(let k=0;k<256;k++){
     if(NQ.j>=n)break;
     const tt=timeOf(NQ.j+NQ.s/slots);if(tt>ac.currentTime+LA())break;
     if(tt>=ac.currentTime-0.03){const spS=spm()/slots;
-      for(const x of c.byMeasure[S.order[NQ.j]]||[])if(x.t===NQ.s&&x.p!=null)playNote(c.sf.inst,x,tt,x.d*spS,null,true);}
+      for(const x of notesAt(NQ.j))if(x.t===NQ.s&&x.p!=null)playNote(inst,x,tt,(x.d||1)*spS,null,true);}
     if(++NQ.s>=slots){NQ.s=0;NQ.j++;}
   }
 }
@@ -2851,11 +3061,11 @@ function noteSchedule(){
 const Kit={on:false,key:''};
 function kitFlash(k){const el=document.querySelector(`#kitSvg .pc[data-k="${k}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),140);}
 function kitTick(){
-  const c=S.created;if(!Kit.on||!c||c.sf.inst!=='drum')return;
+  if(!Kit.on||!playsDrum())return;
   if(!(S.playing||(synced()&&M.playing())))return;
-  const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*c.slots),key=j+':'+s;
+  const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*noteSlots()),key=j+':'+s;
   if(key===Kit.key)return;Kit.key=key;
-  for(const x of c.byMeasure[S.order[j]]||[])if(x.t===s&&x.p!=null)kitFlash(sfDrumAt(x.p).k);
+  for(const x of notesAt(j))if(x.t===s&&x.p!=null)kitFlash(sfDrumAt(x.p).k);
 }
 function setKit(on){Kit.on=on;$('#kit').classList.toggle('hide',!on);$('#kitBtn').classList.toggle('on',on);updateCreatedUI();}
 
