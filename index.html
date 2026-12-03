@@ -142,6 +142,15 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .gradebox ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
 .gradebox li.on{color:var(--text)}
 .gradebox i{font-style:normal;color:var(--muted)}
+.gtab{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:12px}
+.gtab th,.gtab td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top}
+.gtab th{color:var(--muted);font-weight:500}.gtab td:first-child{white-space:nowrap}
+.gtab td{color:var(--muted)}.gtab tr.on td{color:var(--text);background:rgba(255,255,255,.05)}
+.ghelp{font-size:12px;color:var(--muted);line-height:1.6}.ghelp b{color:var(--text)}
+.gnext{margin-top:6px;font-size:12.5px}
+.gbar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.gbar i{display:block;height:100%}
+.gtip{font-size:12px;color:var(--muted);margin:-2px 0 8px}.gtip a{color:var(--accent,#f2a33a);cursor:pointer;text-decoration:underline}
+#gradeGuide{margin-bottom:10px}
 .gbadge{display:inline-block;margin-left:4px;padding:0 5px;border-radius:5px;font-size:10px;font-weight:700;line-height:15px;vertical-align:1px;color:var(--gc);border:1px solid var(--gc);letter-spacing:.02em}
 .vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:3px;flex:none}
 .who{white-space:nowrap}
@@ -394,7 +403,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하는 것은 금지돼요. 공유 폴더·채팅에 올린 위반 자료는 삭제되고 계정이 정지될 수 있어요.</p>
       <div id="localWarn" class="hide">⚠ 지금은 <b>이 컴퓨터(브라우저)에만</b> 회원·악보가 저장되는 모드예요. 다른 컴퓨터에서도 같은 아이디로 로그인하려면, claude.ai에 로그인한 상태로 <b>claude.ai 게시본 링크</b>를 열고 거기서 가입해 주세요.</div>
       <div id="saved"><h2>💾 저장된 악보 <span id="savedWhere"></span></h2><div id="savedList"><div class="lempty">불러오는 중…</div></div></div>
-      <div id="sharedBox" class="libbox"><h2>📂 공유 폴더 <span>누구나 열어 볼 수 있어요</span></h2><div id="sharedList"><div class="lempty">불러오는 중…</div></div></div>
+      <div id="sharedBox" class="libbox"><h2>📂 공유 폴더 <span>누구나 열어 볼 수 있어요</span></h2><div class="gtip">🏅 <b>✏️ 악보 만들기</b>로 직접 만든 악보를 공유하면 10·15·25개마다 등급이 자동으로 오르고, 100개면 <b>프리미어</b>가 돼요. <a id="gradeGuideBtn">등급 안내 보기</a></div><div id="gradeGuide" class="gradebox hide"></div><div id="sharedList"><div class="lempty">불러오는 중…</div></div></div>
       <div id="trashBox" class="libbox hide"><h2>🗑 삭제 폴더 <span>관리자만 보여요 · 되살리기 / 영구 삭제</span></h2><div id="trashList"></div></div>
       <ul>
         <li>인식이 틀린 줄은 <b>마디 편집</b>에서 마디선을 누르거나 추가해 고칠 수 있어요.</li>
@@ -1926,16 +1935,35 @@ const untilStr=t=>{const d=new Date(t);return `${d.getFullYear()}.${d.getMonth()
 const accBlock=acc=>acc?.deleted?DEL_MSG:acc?.banned?BAN_MSG
   :(acc?.bannedUntil>Date.now()?`신고 경고 ${acc.strikes||3}회로 ${untilStr(acc.bannedUntil)}까지 이용이 정지된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`:null);
 const isAdmin=()=>Auth.id===ADMIN_ID;
-// 회원 등급: 일반 1·2·3 + 프리미어 + VIP. 프리미어·VIP는 원래 결제 등급이지만 지금은 결제가 없어 관리자가 올리고 내린다
+// 회원 등급: 새 회원 → 일반-기본 · 일반-프리미어 · 일반-VIP (직접 만든 악보를 공유 폴더에 올린 개수로 자동 승급)
+//          → 프리미어 (결제 등급, 직접 만든 악보 100개 공유하면 자동) · VIP (결제 등급 — 지금은 결제가 없어 관리자가 올리고 내림)
+// up = 자동 승급에 필요한 '직접 만든 악보 공유' 합계 (제목이 같으면 한 번만 셈). 서버 claim_grade()와 같은 숫자
 const GRADES=[
-  {k:'g1',name:'일반 1',badge:'일반1',color:'#9aa0a6',save:20,perks:'악보 20개 저장'},
-  {k:'g2',name:'일반 2',badge:'일반2',color:'#6fb3e0',save:50,perks:'악보 50개 저장'},
-  {k:'g3',name:'일반 3',badge:'일반3',color:'#5fc98a',save:100,perks:'악보 100개 저장'},
-  {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:Infinity,paid:true,perks:'악보 무제한 저장'},
-  {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,perks:'악보 무제한 저장 + 다른 회원 악보 열람'},
+  {k:'new',name:'새 회원',badge:'',color:'#9aa0a6',save:20,up:0,perks:'악보 20개 저장'},
+  {k:'g1',name:'일반-기본',badge:'일반',color:'#8fb4c9',save:30,up:10,perks:'악보 30개 저장'},
+  {k:'g2',name:'일반-프리미어',badge:'일반 P',color:'#6fb3e0',save:50,up:15,perks:'악보 50개 저장'},
+  {k:'g3',name:'일반-VIP',badge:'일반 VIP',color:'#5fc98a',save:100,up:25,perks:'악보 100개 저장'},
+  {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:Infinity,paid:true,up:100,perks:'악보 무제한 저장'},
+  {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,perks:'악보 무제한 저장 + 다른 회원이 저장한 악보 열람'},
 ];
 const gradeOf=k=>GRADES.find(g=>g.k===k)||GRADES[0];
-const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts'))Gr.map.set(a.id,a.grade||'g1');}catch(e){}}};
+const gradeRank=k=>GRADES.indexOf(gradeOf(k));
+const earnedGrade=n=>[...GRADES].reverse().find(g=>g.up!=null&&n>=g.up)||GRADES[0];
+const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts'))Gr.map.set(a.id,a.grade||'new');}catch(e){}}};
+// 직접 만든 악보(✏️)를 공유 폴더에 올린 개수 — 삭제된 것 빼고, 같은 제목은 한 번만
+const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
+// 자동 승급: 올린 개수로 받을 등급이 지금보다 높을 때만 올린다 (내리지는 않음 — 내리는 건 관리자)
+async function claimGrade(quiet){
+  if(!Auth.id||isAdmin()||Auth.admin)return; // 관리자 계정 전환 중엔 서버가 관리자로 보니 건너뜀
+  const before=Auth.acc?.grade||'new';let after=before;
+  try{
+    if(Store.kind==='supabase'){const {data}=await Store.sb.rpc('claim_grade');if(data)after=data;}
+    else{const n=madeShares(await Doc.list('shared'),Auth.id),want=earnedGrade(n).k;
+      if(gradeRank(want)>gradeRank(before)){await Doc.update('accounts/'+Auth.id,{grade:want});after=want;}}
+  }catch(e){console.warn('승급 확인 실패',e);return;}
+  if(after!==before){Auth.acc={...(Auth.acc||{}),grade:after};Gr.map.set(Auth.id,after);updateAcct?.();
+    if(!quiet)toast(`🎉 축하해요! 등급이 ${gradeOf(after).name}(으)로 올랐어요 — ${gradeOf(after).perks}`,5000);}
+}
 const myGrade=()=>gradeOf(Auth.acc?.grade);
 const canSeeOthers=()=>isAdmin()||Auth.canViewAll||!!myGrade().viewAll;
 const b64=u8=>btoa(String.fromCharCode(...u8)),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -1998,6 +2026,7 @@ async function setLoggedIn(id,opt={}){
   else if(!opt.keepAdmin){if(S.pages.length)goHome();requireLogin();} // 로그아웃하면 다시 로그인 화면
   if(id&&!opt.skipImport)await importOld();
   renderSaved();
+  if(id)claimGrade(); // 전에 올려 둔 악보로 승급할 게 있으면
 }
 // 관리자 → 회원 계정으로 전환 (그 회원처럼 보고 저장·채팅). localStorage는 그대로 둬서 새로고침하면 관리자로 돌아온다
 async function switchToUser(id){
@@ -2172,17 +2201,39 @@ function setAuthMode(m){
   $('#aPw2Wrap').classList.toggle('hide',m!=='signup');$('#aAgreeWrap').classList.toggle('hide',m!=='signup');$('#aPw').autocomplete=m==='login'?'current-password':'new-password';
   $('#aMsg').textContent='';
 }
+// 등급 안내: 등급표 + 올리는 법 (내 계정 창 · 첫 화면 '등급 안내')
+function gradeGuideHTML(cur,n){
+  const howTo=x=>x.k==='new'?'가입하면'
+    :x.k==='vip'?'결제 등급 — 결제는 준비 중이라 지금은 관리자에게 문의'
+    :x.k==='premier'?`직접 만든 악보 ${x.up}개 공유하면 <b>결제 없이 자동</b> (또는 결제)`
+    :`직접 만든 악보 ${x.up}개 공유하면 자동`;
+  return '<table class="gtab"><tr><th>등급</th><th>할 수 있는 것</th><th>올리는 법</th></tr>'
+    +GRADES.map(x=>`<tr${x.k===cur?' class="on"':''}><td><b style="color:${x.color}">${esc(x.name)}</b></td><td>${esc(x.perks)}</td><td>${howTo(x)}</td></tr>`).join('')+'</table>'
+    +'<div class="ghelp">• <b>✏️ 악보 만들기</b>로 직접 만든 악보를 열고 <b>📤 공유</b>를 누르면 1개로 세요. 공유 폴더에서 지운 악보, 제목이 같은 악보, 사진·PDF 악보는 세지 않아요.<br>'
+    +'• 개수가 차면 공유하는 순간 <b>자동으로 승급</b>돼요. 한 번 오른 등급은 공유한 악보를 지워도 내려가지 않아요 (관리자만 내릴 수 있어요).<br>'
+    +'• <b>일반</b>(기본·프리미어·VIP)은 저장 개수만 다르고, <b>프리미어</b>는 저장 무제한, <b>VIP</b>는 저장 무제한 + 다른 회원이 저장한 악보까지 열어 볼 수 있어요.'
+    +(n!=null?`<br>• 지금까지 직접 만들어 공유한 악보: <b>${n}개</b>`:'')+'</div>';
+}
+function renderMeGrade(n){
+  if(isAdmin()){$('#meGrade').innerHTML='<b>관리자</b> — 모든 기능 제한 없음';return;}
+  const g=myGrade(),nx=GRADES.find(x=>x.up!=null&&gradeRank(x.k)>gradeRank(g.k));
+  $('#meGrade').innerHTML=`내 등급: <b style="color:${g.color}">${esc(g.name)}</b> — ${esc(g.perks)}`
+    +(n!=null&&nx&&!g.paid?`<div class="gnext">다음 등급 <b style="color:${nx.color}">${esc(nx.name)}</b>까지 직접 만든 악보 <b>${Math.max(0,nx.up-n)}개</b> 더 공유하면 돼요 (${n}/${nx.up})<div class="gbar"><i style="width:${Math.min(100,n/nx.up*100)}%;background:${nx.color}"></i></div></div>`:'')
+    +gradeGuideHTML(g.k,n)
+    +(Auth.acc?.strikes?`<div class="amsg">받은 경고 ${Auth.acc.strikes}회 — ${STRIKE_WEEK}회면 1주일 정지, ${STRIKE_PERM}회면 영구정지</div>`:'');
+}
+$('#gradeGuideBtn').addEventListener('click',async()=>{const b=$('#gradeGuide'),open=b.classList.toggle('hide')===false;
+  $('#gradeGuideBtn').textContent=open?'등급 안내 접기':'등급 안내 보기';if(!open)return;
+  let n=null;if(Auth.id&&!isAdmin()){try{n=madeShares(await Doc.list('shared'),Auth.id);}catch(e){}}
+  b.innerHTML=(Auth.id&&!isAdmin()?`내 등급: <b style="color:${myGrade().color}">${esc(myGrade().name)}</b>`:'')+gradeGuideHTML(Auth.id&&!isAdmin()?myGrade().k:null,n);});
 function openAuth(m,after){
   Auth.after=after||null;$('#auth').classList.remove('hide');
   $('#authForm').classList.toggle('hide',!!Auth.id);$('#authMe').classList.toggle('hide',!Auth.id);
   if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=Auth.id;
     $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';
     // 내 등급 + 등급표
-    const g=myGrade();
-    $('#meGrade').innerHTML=isAdmin()?'<b>관리자</b> — 모든 기능 제한 없음'
-      :`내 등급: <b style="color:${g.color}">${esc(g.name)}</b> — ${esc(g.perks)}`
-      +'<ul>'+GRADES.map(x=>`<li${x.k===g.k?' class="on"':''}><b style="color:${x.color}">${esc(x.name)}</b> · ${esc(x.perks)}${x.paid?' <i>(결제 등급 · 결제는 준비 중이라 관리자에게 문의)</i>':''}</li>`).join('')+'</ul>'
-      +(Auth.acc?.strikes?`<div class="amsg">받은 경고 ${Auth.acc.strikes}회 — ${STRIKE_WEEK}회면 1주일 정지, ${STRIKE_PERM}회면 영구정지</div>`:'');
+    renderMeGrade(null);
+    if(!isAdmin())Doc.list('shared').then(all=>renderMeGrade(madeShares(all,Auth.id))).catch(()=>{});
     return;}
   setAuthMode(m||'login');$('#aPw').value='';$('#aPw2').value='';setTimeout(()=>$('#aId').focus(),30);
   // 어디에 저장되는지 알려 준다 (claude.ai 저장소 vs 이 브라우저만)
@@ -2318,7 +2369,7 @@ async function openAdmin(){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" aria-label="인증된 관리자"><title>관리자</title><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.6 12.3l3 3 5.8-6.2"/></svg>';
 // 이름 + 관리자 파란 딱지 + 회원 등급 딱지 (일반 1은 딱지 없음)
-const gradeBadge=id=>{if(id===ADMIN_ID)return '';const g=gradeOf(Gr.map.get(id));return g.k==='g1'?'':`<span class="gbadge" style="--gc:${g.color}">${esc(g.badge)}</span>`;};
+const gradeBadge=id=>{if(id===ADMIN_ID)return '';const g=gradeOf(Gr.map.get(id));return !g.badge?'':`<span class="gbadge" style="--gc:${g.color}">${esc(g.badge)}</span>`;};
 const whoHTML=id=>`<span class="who">${esc(id)}${id===ADMIN_ID?VBADGE:''}${gradeBadge(id)}</span>`;
 
 // ---------- 공유 폴더 · 삭제 폴더 ----------
@@ -2332,8 +2383,11 @@ async function shareCurrent(){
     {const acc=await Doc.get('accounts/'+Auth.id);if(!acc){await setLoggedIn(null);throw new Error('계정을 찾을 수 없어요. 다시 로그인해 주세요');}
      const m=accBlock(acc);if(m){await setLoggedIn(null);throw new Error(m);}}
     const list=[];for(const f of S.srcFiles)list.push(await Files.put(f)); // 원본과 따로 복사해 둔다 (내 악보를 지워도 공유본은 남게)
-    await Doc.set('shared/'+newId(),{name:scoreName(S.srcFiles),files:list,state:curState(),owner:Auth.id,createdAt:Date.now(),deleted:false});
-    toast('📤 공유 폴더에 올렸어요. 모든 사람이 볼 수 있어요',2600);
+    // 직접 만든 악보(내가 만든 것)만 승급 개수에 셈 — 남이 만든 악보를 다시 올린 건 안 셈
+    const made=!!S.created&&(!S.created.sf.author||S.created.sf.author===Auth.id);
+    await Doc.set('shared/'+newId(),{name:scoreName(S.srcFiles),files:list,state:curState(),owner:Auth.id,createdAt:Date.now(),deleted:false,made});
+    toast(made?'📤 공유 폴더에 올렸어요. 직접 만든 악보라 등급 개수에 들어가요':'📤 공유 폴더에 올렸어요. 모든 사람이 볼 수 있어요',2600);
+    if(made)await claimGrade();
   }catch(e){console.error(e);toast('공유하지 못했어요: '+(e.message||e.code||e),4000);}
   b.disabled=false;b.textContent='📤 공유';
 }
@@ -2795,6 +2849,7 @@ function mkPlayToggle(){
 function mkStopPlay(){if(!MK.playing)return;try{MK.playing.out.disconnect();}catch(e){}cancelAnimationFrame(MK.playing.raf);MK.playing=null;$('#mkPlay').textContent='▶ 들어 보기';mkOverlay();}
 async function mkDone(){
   mkStopPlay();const sf=MK.sf;sf.title=($('#mkTitle').value||'').trim()||'내 악보';sf.bpm=Math.max(30,Math.min(300,+$('#mkBpm').value||100));
+  if(!sf.author&&Auth.id)sf.author=Auth.id; // 처음 만든 사람 (남의 악보를 고쳐도 그대로 — 승급 개수는 만든 사람 것만)
   if(!sf.measures.some(m=>(m.notes||[]).some(n=>n.p!=null))){toast('음표를 하나 이상 넣어 주세요',2200);return;}
   const file=new File([JSON.stringify(sf)],sf.title.replace(/[\\/:*?"<>|]/g,'_')+'.sfscore.json',{type:'application/json'});
   $('#maker').classList.add('hide');
@@ -2970,13 +3025,13 @@ window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요
     const acc=id?await Doc.get('accounts/'+id).catch(()=>({id})):null;
     if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
     else if(id){try{await Store.sb.auth.signOut();}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-    if(Auth.id){await Gr.load();updateAcct();}
+    if(Auth.id){await Gr.load();updateAcct();claimGrade();}
     renderSaved();if(!Auth.id)requireLogin();return;
   }
   const acc=id&&ID_RE.test(id)?await Doc.get('accounts/'+id).catch(()=>null):null;
   if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;updateAcct();}
   else if(id){try{localStorage.removeItem('scoreflip-user');}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-  if(Auth.id){await Gr.load();updateAcct();}
+  if(Auth.id){await Gr.load();updateAcct();claimGrade();}
   renderSaved();if(!Auth.id)requireLogin();})();
 
 </script>
