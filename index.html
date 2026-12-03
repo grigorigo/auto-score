@@ -207,10 +207,25 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 #adBox .adtag{position:absolute;left:10px;top:10px;font-size:11px;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.45);color:#fff}
 #adBox .adclose{position:absolute;right:10px;top:8px;min-width:34px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font-size:12.5px;cursor:pointer}
 #adBox .adclose:disabled{cursor:default;opacity:.85}
-#adBox .adart{height:150px;display:flex;align-items:center;justify-content:center;font-size:62px}
+#adBox .adcard{width:min(460px,100%)}
+#adBox .adbars{position:absolute;left:10px;right:10px;top:6px;display:flex;gap:4px;z-index:2}
+#adBox .adbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+#adBox .adbars i b{display:block;height:100%;width:0;background:#fff}
+#adBox .adbars i.done b{width:100%}
+#adBox .adbars i.now b{animation:adfill linear forwards}
+@keyframes adfill{from{width:0}to{width:100%}}
+#adBox .adtag{top:16px}#adBox .adclose{top:14px}
+#adBox .adart{height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background-size:200% 200%!important;animation:adbg 6s ease infinite}
+#adBox .adart span{font-size:66px;line-height:1;animation:adpop .5s ease}
+#adBox .adart b{font-size:12px;letter-spacing:.08em;color:rgba(255,255,255,.85);background:rgba(0,0,0,.25);padding:3px 10px;border-radius:20px}
+@keyframes adbg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes adpop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 #adBox .adbody{padding:14px 18px 18px;word-break:keep-all}
-#adBox .adbody h3{margin:0 0 6px;font-size:17px}
-#adBox .adbody p{margin:0 0 12px;font-size:13.5px;color:var(--muted);line-height:1.6}
+#adBox .adbody h3{margin:0 0 6px;font-size:18px}
+#adBox .adbody p{margin:0 0 8px;font-size:13.5px;color:var(--muted);line-height:1.6}
+#adBox .adbody ul{margin:0 0 12px;padding-left:0;list-style:none;font-size:13px;line-height:1.7}
+#adBox .adbody li::before{content:'✔ ';color:var(--accent,#f2a33a)}
+#adBox .adbtns{display:flex;gap:8px;flex-wrap:wrap}
 #adBox .adfoot{font-size:11.5px;color:var(--muted);margin-top:10px}
 #adBox .adfoot a{color:var(--accent,#f2a33a);cursor:pointer;text-decoration:underline}
 #kit{position:fixed;left:12px;bottom:46px;z-index:13;width:min(360px,calc(100vw - 24px));background:rgba(28,26,23,.95);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
@@ -468,9 +483,11 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <div class="mkwrap"><div class="mkcanv" id="mkCanvWrap"><canvas id="mkCanvas"></canvas><canvas id="mkOver"></canvas></div></div>
 </div>
 <div id="adBox" class="hide" role="dialog" aria-label="광고"><div class="adcard">
-  <span class="adtag">광고</span><button class="adclose" id="adClose" disabled>5</button>
-  <div class="adart" id="adArt"></div>
-  <div class="adbody"><h3 id="adTitle"></h3><p id="adText"></p><button class="btn" id="adGo"></button>
+  <div class="adbars" id="adBars"></div>
+  <span class="adtag" id="adTag">광고</span><button class="adclose" id="adClose" disabled>15</button>
+  <div class="adart" id="adArt"><span id="adEmoji"></span><b id="adKick"></b></div>
+  <div class="adbody"><h3 id="adTitle"></h3><p id="adText"></p><ul id="adList"></ul>
+    <div class="adbtns"><button class="btn primary" id="adGo"></button><button class="btn" id="adNext">다음 광고 ›</button></div>
     <div class="adfoot">프리미어·VIP 등급은 광고가 나오지 않아요. <a id="adGrade">등급 올리는 법</a></div></div>
 </div></div>
 <div id="kit" class="hide">
@@ -1974,28 +1991,54 @@ const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
 // 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
 // 지금은 광고 회사(애드센스 등) 계약이 없어 사이트 자체 홍보 광고를 돌린다 → 나중에 ADS 목록 대신 광고 코드를 넣으면 됨
-const AD_SECS=5,AD_EVERY_OPEN=2;
+const AD_PER=3,AD_SLIDE=5,AD_SKIP=3,AD_EVERY_OPEN=2; // 한 번에 광고 3개 × 5초씩 (다음 광고는 3초 뒤부터)
+const g2=(a,b)=>`linear-gradient(135deg,${a},${b},${a})`;
 const ADS=[
-  {art:'✏️',bg:'linear-gradient(135deg,#3a2a12,#6b4310)',title:'악보를 직접 만들어 보세요',text:'오선을 눌러 음표를 놓으면 바로 악보가 돼요. 만든 악보를 공유하면 등급도 올라가요.',go:'악보 만들기',fn:()=>$('#makeBtn').click()},
-  {art:'🥁',bg:'linear-gradient(135deg,#12283a,#10456b)',title:'가상 드럼으로 연습하기',text:'만든 드럼 악보를 재생하면 칠 북에 불이 들어와요. 직접 눌러서 쳐 볼 수도 있어요.',go:'드럼 열기',fn:()=>$('#kitBtn').click()},
-  {art:'👑',bg:'linear-gradient(135deg,#2c1a3d,#5b2e86)',title:'프리미어는 광고가 없어요',text:'직접 만든 악보를 100개 공유하면 결제 없이 프리미어가 돼요. 악보 50개 저장 + 광고 없음!',go:'내 등급 보기',fn:()=>openAuth()},
-  {art:'📂',bg:'linear-gradient(135deg,#1a3324,#1f6b45)',title:'공유 폴더에 악보를 올려 보세요',text:'📤 공유를 누르면 모든 회원이 내 악보를 볼 수 있어요. 직접 만든 악보는 등급 개수에도 들어가요.',go:'알겠어요',fn:()=>{}},
+  {art:'✏️',kick:'NEW · 악보 만들기',bg:g2('#3a2a12','#8a5410'),title:'악보, 이제 직접 그려요',text:'종이도 프로그램도 필요 없어요. 오선을 누르기만 하면 악보가 완성돼요.',list:['드럼·높은음자리·낮은음자리 악보 지원','온음표~16분음표, 점음표, 쉼표, ♯♭까지','도돌이표 넣고 ▶ 들어 보기로 바로 확인'],go:'✏️ 악보 만들러 가기',fn:()=>$('#makeBtn').click()},
+  {art:'🥁',kick:'가상 드럼',bg:g2('#10263a','#11508a'),title:'칠 곳에 불이 켜지는 드럼',text:'만든 드럼 악보를 재생하면 지금 쳐야 할 북·심벌에 불이 들어와요.',list:['하이햇·스네어·베이스·탐·크래시·라이드','화면을 눌러 직접 쳐 볼 수도 있어요','🔊 악보 소리로 리듬을 귀로도 확인'],go:'🥁 드럼 열기',fn:()=>$('#kitBtn').click()},
+  {art:'⏱',kick:'박 맞추기',bg:g2('#0f2f2a','#13705e'),title:'노래가 빨라져도 끝까지 딱 맞게',text:'메트로놈이 노래보다 점점 뒤처진다면? 마디 첫 박에서 ⏱ 박 맞추기(B 키)만 누르세요.',list:['BPM을 소수 둘째 자리까지 자동 계산','유튜브·오디오 파일 모두 지원','◀ ▶ 0.05초 단위 미세 조정'],go:'알겠어요',fn:()=>{}},
+  {art:'🎵',kick:'노래와 함께',bg:g2('#3a1226','#8a1450'),title:'유튜브 노래에 맞춰 악보가 넘어가요',text:'유튜브 주소를 붙여넣고 악보가 시작될 때 ▶만 누르면, 다음부터는 알아서 맞춰 줘요.',list:['노래·메트로놈 볼륨 따로 조절','한 번 맞춘 노래는 기억해 두고 자동 시작','mp3·m4a 오디오 파일도 OK'],go:'알겠어요',fn:()=>{}},
+  {art:'🔁',kick:'자동 인식',bg:g2('#22163a','#4b2a8a'),title:'도돌이표, 1·2번 괄호도 알아서',text:'악보 사진이나 PDF를 올리면 마디선·도돌이표·괄호를 찾아 연주 순서대로 넘겨 줘요.',list:['드럼 파트보는 드럼 줄만 따라가요','1절·2절 두 줄짜리 드럼 악보도 OK','틀린 곳은 마디 편집으로 바로 고치기'],go:'📄 악보 열기',fn:()=>$('#file')?.click()},
+  {art:'👀',kick:'다음 줄 미리보기',bg:g2('#2e2a10','#7a6a10'),title:'넘기기 전에 다음 줄을 미리',text:'오른쪽 아래에 다음 줄 첫 마디를 미리 보여 줘요. 도돌이표로 돌아가는 자리도 표시돼요.',list:['헤더 「다음 줄」 버튼으로 켜고 끄기','↩ 되돌아가는 자리, (1번)(2번) 괄호 표시','스크롤·한 페이지·두 페이지 넘김 선택'],go:'알겠어요',fn:()=>{}},
+  {art:'📂',kick:'공유 폴더',bg:g2('#123324','#1f7a4e'),title:'내 악보를 모두와 나눠요',text:'📤 공유 한 번이면 모든 회원이 내 악보를 열어 볼 수 있어요.',list:['직접 만든 악보는 등급 승급 개수에 들어가요','10·15·25개마다 등급이 자동으로 올라요','다른 사람 악보는 저장하면 내 악보로 복사'],go:'알겠어요',fn:()=>{}},
+  {art:'💬',kick:'채팅',bg:g2('#102a3a','#146a8a'),title:'드러머끼리 이야기해요',text:'전체 채팅방과 1:1 대화에서 악보·음원·PDF를 바로 주고받을 수 있어요.',list:['📎 이미지·PDF·음원 첨부 (20MB까지)','받은 PDF는 「악보로 열기」 한 번에','나쁜 메시지는 🚨 신고'],go:'💬 채팅 열기',fn:()=>$('#chatBtn')?.click()},
+  {art:'👑',kick:'PREMIER',bg:g2('#2c1a3d','#6b2ea0'),title:'광고 없이, 더 많이 — 프리미어',text:'직접 만든 악보를 100개 공유하면 결제 없이 프리미어가 돼요.',list:['광고가 나오지 않아요','악보 50개까지 저장','이름 옆 보라색 PREMIER 딱지'],go:'👑 내 등급 보기',fn:()=>openAuth()},
+  {art:'💎',kick:'VIP',bg:g2('#3a2e0c','#a07a10'),title:'모든 걸 누리는 VIP',text:'VIP는 광고 없이 악보를 무제한 저장하고, 다른 회원이 저장한 악보까지 열어 볼 수 있어요.',list:['광고 없음 + 무제한 저장','다른 회원 저장 악보 열람','결제는 준비 중 — 지금은 관리자에게 문의'],go:'💎 등급 안내 보기',fn:()=>openAuth()},
+  {art:'📱',kick:'앱 설치',bg:g2('#1c1c1c','#4a4a4a'),title:'인터넷 없어도 열리는 앱',text:'한 번 열어 두면 휴대폰·PC에 앱처럼 설치하고 오프라인에서도 쓸 수 있어요.',list:['크롬: 주소창 오른쪽 설치 아이콘','아이폰 사파리: 공유 → 홈 화면에 추가','전에 본 내 악보는 오프라인에서도 열려요'],go:'알겠어요',fn:()=>{}},
+  {art:'🔄',kick:'화면 돌리기',bg:g2('#2a1a10','#7a3a14'),title:'보면대 위 태블릿도 가로로',text:'세로 버튼 하나로 화면을 90° 돌려요. 태블릿을 눕혀 놓고 큰 악보로 보세요.',list:['세로 → 가로 오른쪽 → 가로 왼쪽','악보를 누르면 그 마디부터 시작','예비박으로 한 마디 먼저 세고 출발'],go:'알겠어요',fn:()=>{}},
 ];
-const Ads={n:0,timer:null,
+const Ads={n:0,timer:null,list:[],i:0,t:0,
   free:()=>!Auth.id||isAdmin()||!!Auth.admin||!!myGrade().noAds,
   key:()=>'scoreflip-adopen:'+Auth.id,
   opened(){if(this.free())return;let c=0;try{c=(+localStorage.getItem(this.key())||0)+1;localStorage.setItem(this.key(),c);}catch(e){c=++this.n;}
     if(c%AD_EVERY_OPEN===0)this.show();},
   saved(){if(!this.free())this.show();},
-  show(){const a=ADS[Math.floor(Math.random()*ADS.length)],B=$('#adBox'),X=$('#adClose');
-    $('#adArt').textContent=a.art;$('#adArt').style.background=a.bg;$('#adTitle').textContent=a.title;$('#adText').textContent=a.text;$('#adGo').textContent=a.go;
-    $('#adGo').onclick=()=>{if(X.disabled)return;this.close();a.fn();};$('#adGo').disabled=true;
-    B.classList.remove('hide');let s=AD_SECS;X.disabled=true;X.textContent=s;clearInterval(this.timer);
-    this.timer=setInterval(()=>{s--;if(s>0){X.textContent=s;return;}clearInterval(this.timer);X.disabled=false;X.textContent='✕ 닫기';$('#adGo').disabled=false;},1000);},
+  // 광고 여러 개를 이어서 보여 준다 (서로 다른 것으로)
+  show(){const pool=[...ADS];this.list=[];while(this.list.length<AD_PER&&pool.length)this.list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    $('#adBars').innerHTML=this.list.map(()=>'<i><b></b></i>').join('');
+    $('#adBox').classList.remove('hide');this.over=false;this.go(0);
+    clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),1000);},
+  go(i){this.i=i;this.t=0;const a=this.list[i];
+    $('#adEmoji').textContent=a.art;$('#adKick').textContent=a.kick;$('#adArt').style.background=a.bg;
+    $('#adTitle').textContent=a.title;$('#adText').textContent=a.text;$('#adList').innerHTML=a.list.map(x=>`<li>${esc(x)}</li>`).join('');
+    $('#adTag').textContent=`광고 ${i+1}/${this.list.length}`;$('#adGo').textContent=a.go;
+    // 화면 다시 그려 애니메이션 새로 시작
+    const e=$('#adEmoji');e.style.animation='none';void e.offsetWidth;e.style.animation='';
+    [...$('#adBars').children].forEach((bar,k)=>{bar.className=k<i?'done':k===i?'now':'';const b=bar.firstChild;b.style.animation='none';void b.offsetWidth;b.style.animation='';if(k===i)b.style.animationDuration=AD_SLIDE+'s';});
+    this.paint();},
+  left(){return this.over?0:(this.list.length-1-this.i)*AD_SLIDE+(AD_SLIDE-this.t);},
+  paint(){const X=$('#adClose'),last=this.i===this.list.length-1;
+    X.disabled=!this.over;X.textContent=this.over?'✕ 닫기':this.left()+'초';
+    $('#adGo').disabled=!this.over;$('#adNext').classList.toggle('hide',last);$('#adNext').disabled=this.t<AD_SKIP;},
+  tick(){if(this.over)return;this.t++;
+    if(this.t>=AD_SLIDE){if(this.i<this.list.length-1){this.go(this.i+1);return;}this.over=true;clearInterval(this.timer);[...$('#adBars').children].forEach(b=>b.className='done');}
+    this.paint();},
   close(){clearInterval(this.timer);$('#adBox').classList.add('hide');},
 };
 $('#adClose').addEventListener('click',()=>{if(!$('#adClose').disabled)Ads.close();});
-$('#adGrade').addEventListener('click',()=>{if($('#adClose').disabled)return;Ads.close();openAuth();});
+$('#adNext').addEventListener('click',()=>{if(Ads.t>=AD_SKIP&&Ads.i<Ads.list.length-1)Ads.go(Ads.i+1);});
+$('#adGo').addEventListener('click',()=>{if(!Ads.over)return;const a=Ads.list[Ads.i];Ads.close();a.fn();});
+$('#adGrade').addEventListener('click',()=>{if(!Ads.over)return;Ads.close();openAuth();});
 // 자동 승급: 올린 개수로 받을 등급이 지금보다 높을 때만 올린다 (내리지는 않음 — 내리는 건 관리자)
 async function claimGrade(quiet){
   if(!Auth.id||isAdmin()||Auth.admin)return; // 관리자 계정 전환 중엔 서버가 관리자로 보니 건너뜀
