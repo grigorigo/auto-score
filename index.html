@@ -142,7 +142,18 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .gradebox ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
 .gradebox li.on{color:var(--text)}
 .gradebox i{font-style:normal;color:var(--muted)}
-.gtab{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:12px}
+.glist{display:flex;flex-direction:column;gap:5px;margin:10px 0 8px}
+.glist .gr{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:3px 10px;align-items:center;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.03);border-left:3px solid var(--gc)}
+.glist .gr.on{background:rgba(255,255,255,.09)}
+.glist .gn{grid-row:span 2;font-weight:700;color:var(--gc);font-size:13px;white-space:nowrap}
+.glist .gn small{display:block;font-weight:400;font-size:10.5px;color:var(--muted)}
+.glist .gp{display:flex;flex-wrap:wrap;gap:4px}
+.glist .gh{font-size:11.5px;color:var(--muted)}.glist .gh b{color:var(--text)}
+.gc{font-size:11px;padding:1px 7px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--text);white-space:nowrap}
+.gc.ad{background:rgba(229,103,74,.16);color:#ffb3a3}.gc.ok{background:rgba(95,201,138,.16);color:#8fe0ae}.gc.vip{background:rgba(242,201,76,.16);color:#f2d47c}
+.gcnt{font-size:11.5px;color:var(--muted);margin-left:4px}
+.sheet{max-height:calc(100vh - 24px);overflow-y:auto}
+#auth .sheet.wide{width:min(460px,100%)}.gtab{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:12px}
 .gtab th,.gtab td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top}
 .gtab th{color:var(--muted);font-weight:500}.gtab td:first-child{white-space:nowrap}
 .gtab td{color:var(--muted)}.gtab tr.on td{color:var(--text);background:rgba(255,255,255,.05)}
@@ -484,7 +495,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 </div>
 <div id="adBox" class="hide" role="dialog" aria-label="광고"><div class="adcard">
   <div class="adbars" id="adBars"></div>
-  <span class="adtag" id="adTag">광고</span><button class="adclose" id="adClose" disabled>15</button>
+  <span class="adtag" id="adTag">광고</span><button class="adclose" id="adClose" disabled>30초</button>
   <div class="adart" id="adArt"><span id="adEmoji"></span><b id="adKick"></b></div>
   <div class="adbody"><h3 id="adTitle"></h3><p id="adText"></p><ul id="adList"></ul>
     <div class="adbtns"><button class="btn primary" id="adGo"></button><button class="btn" id="adNext">다음 광고 ›</button></div>
@@ -1991,7 +2002,7 @@ const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
 // 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
 // 지금은 광고 회사(애드센스 등) 계약이 없어 사이트 자체 홍보 광고를 돌린다 → 나중에 ADS 목록 대신 광고 코드를 넣으면 됨
-const AD_PER=3,AD_SLIDE=5,AD_SKIP=3,AD_EVERY_OPEN=2; // 한 번에 광고 3개 × 5초씩 (다음 광고는 3초 뒤부터)
+const AD_PER=3,AD_SLIDE=10,AD_SKIP=Infinity,AD_EVERY_OPEN=2; // 한 번에 광고 3개 × 10초 = 30초 (건너뛰기 없음)
 const g2=(a,b)=>`linear-gradient(135deg,${a},${b},${a})`;
 const ADS=[
   {art:'✏️',kick:'NEW · 악보 만들기',bg:g2('#3a2a12','#8a5410'),title:'악보, 이제 직접 그려요',text:'종이도 프로그램도 필요 없어요. 오선을 누르기만 하면 악보가 완성돼요.',list:['드럼·높은음자리·낮은음자리 악보 지원','온음표~16분음표, 점음표, 쉼표, ♯♭까지','도돌이표 넣고 ▶ 들어 보기로 바로 확인'],go:'✏️ 악보 만들러 가기',fn:()=>$('#makeBtn').click()},
@@ -2029,7 +2040,7 @@ const Ads={n:0,timer:null,list:[],i:0,t:0,
   left(){return this.over?0:(this.list.length-1-this.i)*AD_SLIDE+(AD_SLIDE-this.t);},
   paint(){const X=$('#adClose'),last=this.i===this.list.length-1;
     X.disabled=!this.over;X.textContent=this.over?'✕ 닫기':this.left()+'초';
-    $('#adGo').disabled=!this.over;$('#adNext').classList.toggle('hide',last);$('#adNext').disabled=this.t<AD_SKIP;},
+    $('#adGo').disabled=!this.over;$('#adNext').classList.add('hide');},
   tick(){if(this.over)return;this.t++;
     if(this.t>=AD_SLIDE){if(this.i<this.list.length-1){this.go(this.i+1);return;}this.over=true;clearInterval(this.timer);[...$('#adBars').children].forEach(b=>b.className='done');}
     this.paint();},
@@ -2291,22 +2302,23 @@ function setAuthMode(m){
 }
 // 등급 안내: 등급표 + 올리는 법 (내 계정 창 · 첫 화면 '등급 안내')
 function gradeGuideHTML(cur,n){
-  const howTo=x=>x.k==='new'?'가입하면'
-    :x.k==='vip'?'결제 등급 — 결제는 준비 중이라 지금은 관리자에게 문의'
-    :x.k==='premier'?`직접 만든 악보 ${x.up}개 공유하면 <b>결제 없이 자동</b> (또는 결제)`
-    :`직접 만든 악보 ${x.up}개 공유하면 자동`;
-  return '<table class="gtab"><tr><th>등급</th><th>할 수 있는 것</th><th>올리는 법</th></tr>'
-    +GRADES.map(x=>`<tr${x.k===cur?' class="on"':''}><td><b style="color:${x.color}">${esc(x.name)}</b></td><td>${esc(x.perks)}</td><td>${howTo(x)}</td></tr>`).join('')+'</table>'
-    +'<div class="ghelp">• <b>✏️ 악보 만들기</b>로 직접 만든 악보를 열고 <b>📤 공유</b>를 누르면 1개로 세요. 공유 폴더에서 지운 악보, 제목이 같은 악보, 사진·PDF 악보는 세지 않아요.<br>'
-    +'• 개수가 차면 공유하는 순간 <b>자동으로 승급</b>돼요. 한 번 오른 등급은 공유한 악보를 지워도 내려가지 않아요 (관리자만 내릴 수 있어요).<br>'
-    +'• 등급마다 저장할 수 있는 악보 개수가 달라요 (새 회원 1 · 일반-기본 5 · 일반-프리미어 10 · 일반-VIP 20 · 프리미어 50 · VIP 무제한). <b>VIP</b>는 다른 회원이 저장한 악보까지 열어 볼 수 있어요. 이미 저장한 악보는 등급이 낮아져도 그대로 남아요.'
-    +(n!=null?`<br>• 지금까지 직접 만들어 공유한 악보: <b>${n}개</b>`:'')+'</div>';
-}
-function renderMeGrade(n){
+  const chips=x=>`<span class="gc">${x.save===Infinity?'저장 무제한':'저장 '+x.save+'개'}</span>`
+    +(x.noAds?'<span class="gc ok">광고 없음</span>':'<span class="gc ad">광고 표출</span>')
+    +(x.viewAll?'<span class="gc vip">남의 악보 열람</span>':'');
+  const howTo=x=>x.k==='new'?'가입하면 바로'
+    :x.k==='vip'?'결제 등급 · 지금은 관리자 문의'
+    :x.k==='premier'?`만든 악보 ${x.up}개 공유 <b>(결제 없이)</b>`
+    :`만든 악보 ${x.up}개 공유`;
+  return '<div class="glist">'+GRADES.map(x=>`<div class="gr${x.k===cur?' on':''}" style="--gc:${x.color}">`
+      +`<div class="gn">${esc(x.name)}${x.k===cur?' <small>내 등급</small>':''}</div>`
+      +`<div class="gp">${chips(x)}</div><div class="gh">${howTo(x)}</div></div>`).join('')+'</div>'
+    +'<div class="ghelp">✏️ <b>직접 만든 악보</b>를 📤 공유하면 1개로 세고, 개수가 차면 <b>자동으로 승급</b>돼요. 같은 제목·사진·PDF 악보와 지운 악보는 세지 않아요.'
+    +(n!=null?` 지금까지 <b>${n}개</b>`:'')+'</div>';
+}function renderMeGrade(n){
   if(isAdmin()){$('#meGrade').innerHTML=`<b>관리자</b> ${gradeBadge(ADMIN_ID)} — VIP 혜택 포함, 모든 기능 제한 없음`;return;}
   const g=myGrade(),nx=GRADES.find(x=>x.up!=null&&gradeRank(x.k)>gradeRank(g.k));
-  $('#meGrade').innerHTML=`내 등급: <b style="color:${g.color}">${esc(g.name)}</b> — ${esc(g.perks)}`
-    +(n!=null&&nx&&!g.paid?`<div class="gnext">다음 등급 <b style="color:${nx.color}">${esc(nx.name)}</b>까지 직접 만든 악보 <b>${Math.max(0,nx.up-n)}개</b> 더 공유하면 돼요 (${n}/${nx.up})<div class="gbar"><i style="width:${Math.min(100,n/nx.up*100)}%;background:${nx.color}"></i></div></div>`:'')
+  $('#meGrade').innerHTML=`내 등급: <b style="color:${g.color}">${esc(g.name)}</b>`
+    +(n!=null&&nx&&!g.paid?`<div class="gnext">다음 등급 <b style="color:${nx.color}">${esc(nx.name)}</b>까지 <b>${Math.max(0,nx.up-n)}개</b> 남았어요 <span class="gcnt">${n}/${nx.up}</span><div class="gbar"><i style="width:${Math.min(100,n/nx.up*100)}%;background:${nx.color}"></i></div></div>`:'')
     +gradeGuideHTML(g.k,n)
     +(Auth.acc?.strikes?`<div class="amsg">받은 경고 ${Auth.acc.strikes}회 — ${STRIKE_WEEK}회면 1주일 정지, ${STRIKE_PERM}회면 영구정지</div>`:'');
 }
@@ -2317,6 +2329,7 @@ $('#gradeGuideBtn').addEventListener('click',async()=>{const b=$('#gradeGuide'),
 function openAuth(m,after){
   Auth.after=after||null;$('#auth').classList.remove('hide');
   $('#authForm').classList.toggle('hide',!!Auth.id);$('#authMe').classList.toggle('hide',!Auth.id);
+  $('#auth .sheet').classList.toggle('wide',!!Auth.id);
   if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=Auth.id;
     $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';
     // 내 등급 + 등급표
