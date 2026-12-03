@@ -487,6 +487,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="mkDot" title="점음표 (길이 1.5배)">· 점</button>
     <button class="btn" id="mkRest" title="쉼표 넣기">쉼표</button>
     <button class="btn" id="mkRim" title="림샷: 켜고 누르면 스네어 자리에 × 머리(림샷)">× 림샷</button>
+    <button class="btn mkhh" data-hh="o" title="오픈 하이햇: 켜고 누르면 하이햇 위에 o 표시">o 오픈 HH</button>
+    <button class="btn mkhh" data-hh="c" title="클로즈 하이햇: 켜고 누르면 하이햇 위에 + 표시">+ 클로즈 HH</button>
     <span class="mkacc"><button class="btn" id="mkSharp" title="올림표">♯</button><button class="btn" id="mkFlat" title="내림표">♭</button></span>
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
@@ -514,7 +516,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <g class="pc rim" data-k="rim"><circle cx="82" cy="146" r="35"/><text x="82" y="161">테두리=림샷</text></g>
     <g class="pc drum" data-k="tom1"><circle cx="132" cy="80" r="26"/><text x="132" y="84">하이 탐</text></g>
     <g class="pc drum" data-k="tom2"><circle cx="202" cy="80" r="27"/><text x="202" y="84">미드 탐</text></g>
-    <g class="pc cym" data-k="hihat"><ellipse cx="40" cy="98" rx="36" ry="12"/><text x="40" y="102">하이햇</text></g>
+    <g class="pc cym" data-k="hihat"><ellipse cx="40" cy="98" rx="36" ry="12"/><text x="40" y="102">클로즈 HH</text></g>
+    <g class="pc cym" data-k="hhopen"><ellipse cx="38" cy="68" rx="31" ry="10"/><text x="38" y="72">오픈 HH</text></g>
     <g class="pc cym" data-k="crash"><ellipse cx="66" cy="34" rx="46" ry="14"/><text x="66" y="38">크래시</text></g>
     <g class="pc cym" data-k="ride"><ellipse cx="276" cy="58" rx="48" ry="15"/><text x="276" y="62">라이드</text></g>
     <g class="pc pedal" data-k="hhpedal"><rect x="4" y="184" width="56" height="24" rx="6"/><text x="32" y="200">HH 페달</text></g>
@@ -777,6 +780,39 @@ function analyzeImage(data,w,h){
       }
       return false;
     };
+    // 하이햇 열림(o)·닫힘(+): 하이햇 머리에서 위로 뻗은 기둥(빔) 끝 바로 위에 따로 떨어진 작은 동그라미 / 십자
+    const hhMarkAt=(xc,yTop)=>{
+      const y0=Math.round(yTop),ba=Math.round(xc+0.15*sp),bb=Math.round(xc+0.95*sp);let top=y0,miss=0;
+      // 기둥(머리 오른쪽 띠 안)을 따라 위로 — 작은 그림에선 가는 기둥이 끊겨 보여서 띠 전체를 봄
+      for(let y=y0;y0-y<7*sp;y--){let hit=false;for(let x=ba;x<=bb&&!hit;x++)hit=D(x,y);if(hit){top=y;miss=0;}else if(++miss>2)break;}
+      const best=y0-top;
+      const xa=Math.round(xc-1.1*sp),xb=Math.round(xc+1.5*sp),rowInk=y=>{let c=0;for(let x=xa;x<=xb;x++)c+=D(x,y);return c;};
+      let y=y0-(best>=1.5*sp?best:Math.round(0.5*sp)),lim=y-Math.round(2.6*sp),k=0;
+      while(k<Math.max(3,0.8*sp)&&rowInk(y)){y--;k++;}  // 빔 두께·번짐 (작은 그림에선 기둥 끝을 빔 아래로 잴 수 있음)
+      let gap=0;while(y>lim&&!rowInk(y)){y--;gap++;}
+      if(!gap||y<=lim||gap>1.3*sp)return null;           // 표시는 기둥 끝 바로 위(1칸 안쪽) — 더 위는 윗줄 악보·글자
+      const rb=y;while(y>rb-1.6*sp&&rowInk(y))y--;const ra=y+1;
+      if(rowInk(y))return null;                           // 위로 이어지는 것(윗줄 기둥 등)은 표시가 아님
+      if(rb-ra+1<0.3*sp||rb-ra+1>1.4*sp)return null;
+      // 그 줄들에서 가로로 떨어진 덩어리 중 머리에 가장 가까운 것
+      const runs=[];let r0=-1;
+      for(let x=xa;x<=xb+1;x++){let c=0;if(x<=xb)for(let yy=ra;yy<=rb;yy++)c+=D(x,yy);if(c&&r0<0)r0=x;if(!c&&r0>=0){runs.push([r0,x-1]);r0=-1;}}
+      const ref=xc+0.2*sp,pick=runs.map(r=>({r,d:Math.abs((r[0]+r[1])/2-ref)})).sort((a,b)=>a.d-b.d)[0];
+      if(!pick||pick.d>0.9*sp)return null;
+      const [ca,cb]=pick.r;let ta=1e9,tb=-1;for(let yy=ra;yy<=rb;yy++)for(let x=ca;x<=cb;x++)if(D(x,yy)){ta=Math.min(ta,yy);tb=Math.max(tb,yy);}
+      const bw=cb-ca+1,bh=tb-ta+1;
+      if(bw<0.35*sp||bw>1.25*sp||bh<0.35*sp||bh>1.25*sp||bw>bh*1.7||bh>bw*1.7)return null;
+      const cx=(ca+cb)/2,cy=(ta+tb)/2,Dr=(u,v)=>D(Math.round(u),Math.round(v));
+      // 동그라미: 가운데가 비고 둘레가 거의 다 어둡다
+      const ctrDark=Dr(cx,cy)||Dr(cx+.5,cy)||Dr(cx,cy+.5)||Dr(cx+.5,cy+.5);
+      if(!ctrDark){let n=0;for(let a=0;a<12;a++){const t=a*Math.PI/6,u=cx+Math.cos(t)*(bw/2-0.6),v=cy+Math.sin(t)*(bh/2-0.6);
+          if(Dr(u,v)||Dr(u+Math.sign(Math.cos(t))*-1,v)||Dr(u,v-Math.sign(Math.sin(t))))n++;}
+        return n>=8?{k:'o',cx}:null;}
+      // 십자: 가운데를 지나는 가로·세로 획이 길고, 네 귀퉁이는 비었다
+      let hr=0,vr=0;for(let x=ca;x<=cb;x++)hr+=Dr(x,cy)||Dr(x,cy+.5)||Dr(x,cy-.5)?1:0;for(let yy=ta;yy<=tb;yy++)vr+=Dr(cx,yy)||Dr(cx+.5,yy)||Dr(cx-.5,yy)?1:0;
+      const cn=[[ca,ta],[cb,ta],[ca,tb],[cb,tb]].filter(([u,v])=>D(u,v)).length;
+      return hr>=0.8*bw&&vr>=0.8*bh&&cn===0?{k:'c',cx}:null;
+    };
     const out=[];
     for(let i=0;i<pts.length-1;i++){
       const A=pts[i],B=pts[i+1],hs=heads.filter(o=>o.x>A+0.4*sp&&o.x<B-0.4*sp),cols=[];
@@ -784,7 +820,10 @@ function analyzeImage(data,w,h){
         if(c&&o.x-c.xs[c.xs.length-1]<=0.7*sp){c.xs.push(o.x);if(!c.ns.some(n=>n.p===o.p))c.ns.push(o.k?{p:o.p,x:1}:{p:o.p});}
         else cols.push({xs:[o.x],ns:[o.k?{p:o.p,x:1}:{p:o.p}]});}
       const m={A:Math.round(A),B:Math.round(B),cols:cols.map(c=>{const x=Math.round(c.xs.reduce((a,b)=>a+b,0)/c.xs.length),ns=c.ns.sort((a,b)=>a.p-b.p),o={x,ns};
-        const d=stemDur(x,yOf(ns[0].p),yOf(ns[ns.length-1].p));if(d)o.d=d;if(ns.some(n=>!n.x&&hasDot(x,n.p)))o.dot=1;return o;})};
+        const d=stemDur(x,yOf(ns[0].p),yOf(ns[ns.length-1].p));if(d)o.d=d;if(ns.some(n=>!n.x&&hasDot(x,n.p)))o.dot=1;
+        const hn=ns.find(n=>n.x&&n.p===-1);if(hn){const mk=hhMarkAt(x,yOf(ns[0].p));if(mk){hn.hh=mk.k;o.hx=mk.cx;}}return o;})};
+      // 촘촘한 16분에선 옆 음표의 표시를 볼 수 있음 → 표시에 가장 가까운 하이햇 묶음만 가짐
+      for(const c of m.cols)if(c.hx!=null){if(m.cols.some(o=>o!==c&&o.ns.some(n=>n.x&&n.p===-1)&&Math.abs(o.x-c.hx)<Math.abs(c.x-c.hx)))c.ns.forEach(n=>delete n.hh);delete c.hx;}
       // 쉼표: 오선 안쪽에 머리·기둥이 아닌 덩어리 → 음 없는 칸으로 넣어 박 위치를 잡는 기준점으로 씀
       {const ya=Math.round(yOf(0.6)),yb=Math.round(yOf(7.4)),xa=Math.round(A+(rep[i]&2?2.4:0.6)*sp),xb=Math.round(B-(rep[i+1]&1?2.2:0.6)*sp);
         const x0r=i===0&&cols.length?Math.round(cols[0].xs[0]+0.9*sp):xa;
@@ -928,7 +967,7 @@ function dnQuantize(m,slots,sp){
   if(m.cols.length>slots)m={...m,cols:m.cols.filter(c=>c.ns.length)};
   const xs=m.cols.map(c=>c.x),n=xs.length;
   // 칸보다 음이 많으면(32분 등) 순서대로 고르게
-  if(n>slots){return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:Math.min(slots-1,Math.floor(k*slots/n)),p:q.p,...(q.x?{x:1}:{})})));}
+  if(n>slots){return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:Math.min(slots-1,Math.floor(k*slots/n)),p:q.p,...(q.x?{x:1}:{}),...(q.hh?{hh:q.hh}:{})})));}
   const Xs=m.A+sp*(m.rs?2.6:1.3),Xe=m.B+sp*(m.re?-1.0:0.2);
   const prior=t=>t%2?0.012:t%4?0.004:0;
   // 빔·꼬리로 읽은 길이(d)와 다음 음까지의 칸 수가 다르면 벌점 (길면 쉼표가 있다는 뜻이라 조금, 짧으면 다른 성부라 조금)
@@ -961,7 +1000,7 @@ function dnQuantize(m,slots,sp){
       }
     }
   }
-  return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{})})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
+  return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{}),...(q.hh?{hh:q.hh}:{})})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
 }
 
 /* 테스트용 예제 악보를 그린다 (mk(w,h) → canvas) */
@@ -1092,7 +1131,7 @@ const SF_DRUM=[
   {k:'floor',name:'플로어 탐',p:5},{k:'kick',name:'베이스 드럼',p:7,foot:1},{k:'hhpedal',name:'하이햇 페달',p:9,x:1,foot:1}];
 const sfDrumAt=p=>SF_DRUM.reduce((a,b)=>Math.abs(b.p-p)<Math.abs(a.p-p)?b:a);
 // 음표 하나 → 칠 악기 이름. 스네어 자리에 × 머리(n.x)면 림샷
-const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k;};
+const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k==='hihat'&&n.hh==='o'?'hhopen':d.k;};
 const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:1;          // 점을 뺀 기본 길이
 const sfDotted=d=>d===3||d===6||d===12;
 // 멜로디 음높이: 높은음자리표 맨 윗줄 = 파(F5), 낮은음자리표 맨 윗줄 = 라(A3)
@@ -1102,7 +1141,8 @@ const sfPitchName=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7
   return '도레미파솔라시'[l]+(acc>0?'♯':acc<0?'♭':'')+` (${'CDEFGAB'[l]}${acc>0?'#':acc<0?'b':''}${o})`;};
 function renderSF(mk,sf,mode){
   const sp=20,W=2000,X0=150,X1=1850,MPL=4,slots=sf.beats*4,drum=sf.inst==='drum',edit=mode==='edit';
-  const SYS=drum?250:300,nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
+  const SYS=drum?290:300,   // 드럼: 위 기둥 끝의 하이햇 o/+ 표시가 윗줄 발 기둥과 겹치지 않게
+nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
   const pages=[],plan=[];
   const newPage=h=>{const c=mk(W,h),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,h);return {c,g};};
   if(edit){pages.push(newPage(160+nSys*SYS));for(let s=0;s<nSys;s++)plan.push({page:0,top:150+s*SYS});}
@@ -1192,8 +1232,13 @@ function sfDrawNotes(g,notes,o){
       if(q.base<=2&&cur&&Math.floor(cur[cur.length-1].t/4)===Math.floor(q.t/4))cur.push(q);
       else{if(cur)chains.push(cur);cur=q.base<=2?[q]:null;if(!cur)chains.push([q]);}}
     if(cur)chains.push(cur);
+    // 하이햇 열림(o)·닫힘(+) 표시: 기둥(빔) 끝 위
+    const hhMark=(q,yTip)=>{const n=q.ns.find(n=>n.hh);if(!n)return;const y=yTip-sp*.95;
+      if(n.hh==='o'){g.lineWidth=Math.max(2,sp*.14);g.beginPath();g.arc(q.x,y,sp*.32,0,Math.PI*2);g.stroke();}
+      else{const L=sp*.42,t=Math.max(2,sp*.14);g.fillRect(q.x-L,y-t/2,2*L,t);g.fillRect(q.x-t/2,y-L,t,2*L);}};
     for(const ch of chains){
       const up=dirOf(ch),sx=q=>up?q.x+sp*.55:q.x-sp*.55,tipOf=q=>up?yOf(q.minP)-sp*3.5:yOf(q.maxP)+sp*3.5;
+      if(drum)for(const q of ch)hhMark(q,up?(ch.length>=2?Math.min(...ch.map(tipOf)):q.base>=16?yOf(q.minP)-sp*.6:tipOf(q)):yOf(q.minP)-sp*.6);
       if(ch.length>=2){
         const tip=up?Math.min(...ch.map(tipOf)):Math.max(...ch.map(tipOf));
         for(const q of ch)g.fillRect(sx(q)-1.2,Math.min(tip,up?yOf(q.maxP):yOf(q.minP)),2.4,Math.abs((up?yOf(q.maxP):yOf(q.minP))-tip));
@@ -2975,6 +3020,10 @@ function noiseB(){if(!noiseBuf){const n=ac.sampleRate*1.5|0,b=ac.createBuffer(1,
 const sndOut=()=>metroGain||ac.destination;
 const keepNodes=(nodes,t)=>{nodes.forEach(o=>pending.push({o,t}));if(pending.length>400)pending=pending.filter(p=>p.t>ac.currentTime-0.5);};
 // k: 북·심벌 이름, t: 소리 낼 시각(ac 기준). keep이면 정지·되감기 때 같이 멈추도록 pending에 넣는다
+// 열린 하이햇은 길게 울리다가, 다음 닫힌 하이햇·페달 소리에 끊김(초크)
+const HH={open:null};
+function hhChoke(t){const o=HH.open;if(!o||t<=o.t)return;HH.open=null;
+  try{o.g.gain.cancelScheduledValues(t);o.g.gain.setTargetAtTime(0.0001,t,0.012);}catch(e){}}
 function drumHit(k,t,out,keep){
   if(!ac)return [];out=out||sndOut();const nodes=[];
   const env=(peak,dec)=>{const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+dec);g.connect(out);return g;};
@@ -2986,8 +3035,11 @@ function drumHit(k,t,out,keep){
     case 'kick':tone('sine',150,42,0.12,1,0.38);break;
     case 'snare':noise('highpass',1500,0,.7,.18);tone('triangle',190,150,.06,.45,.1);break;
     case 'rim':noise('bandpass',2600,1.2,.9,.08);tone('square',520,380,.02,.35,.05);tone('triangle',230,180,.03,.4,.07);break;
-    case 'hihat':noise('highpass',7000,0,.35,.06);break;
-    case 'hhpedal':noise('highpass',6500,0,.25,.045);break;
+    case 'hihat':hhChoke(t);noise('highpass',7000,0,.35,.06);break;
+    case 'hhpedal':hhChoke(t);noise('highpass',6500,0,.25,.045);break;
+    case 'hhopen':{hhChoke(t);const s=ac.createBufferSource();s.buffer=noiseB();const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=6200;
+      const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.34,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
+      s.connect(f).connect(g).connect(out);s.start(t);s.stop(t+0.95);nodes.push(s);HH.open={g,t};break;}
     case 'crash':noise('highpass',4000,0,.5,1.3);break;
     case 'ride':noise('bandpass',5200,2,.35,.75);tone('sine',620,0,0,.08,.7);break;
     case 'tom1':tone('sine',230,150,.25,.8,.38);break;
@@ -3108,9 +3160,10 @@ function mkTools(){
   $('#mkSharp').classList.toggle('on',MK.acc===1);$('#mkFlat').classList.toggle('on',MK.acc===-1);
   $('.mkacc').classList.toggle('hide',MK.sf.inst==='drum');
   $('#mkRim').classList.toggle('hide',MK.sf.inst!=='drum');$('#mkRim').classList.toggle('on',!!MK.rim&&MK.sf.inst==='drum');
+  document.querySelectorAll('.mkhh').forEach(b=>{b.classList.toggle('hide',MK.sf.inst!=='drum');b.classList.toggle('on',MK.sf.inst==='drum'&&MK.hh===b.dataset.hh);});
   const m=MK.sf.measures[MK.sel];$('#mkRs').classList.toggle('on',!!m?.rs);$('#mkRe').classList.toggle('on',!!m?.re);
   $('#mkTip').textContent=MK.erase?'지우개: 지울 음표·쉼표를 누르세요'
-    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷) · 같은 자리를 또 누르면 지워져요'
+    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요'
     :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요';
 }
 function mkRender(){
@@ -3130,14 +3183,14 @@ function mkOverlay(){
   if(MK.rest){g.fillRect(x-sp*.6,h.m.top+sp*1.5,sp*1.2,sp);}
   else{g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);g.fill();}
   g.font='bold 26px "Noto Sans KR",sans-serif';g.fillStyle='rgba(42,28,6,.9)';
-  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?(MK.rim?'림샷':sfDrumAt(h.p).name):sfPitchName(MK.sf.inst,h.p,MK.acc);
+  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?(MK.rim?'림샷':MK.hh==='o'?'오픈 하이햇':MK.hh==='c'?'클로즈 하이햇':sfDrumAt(h.p).name):sfPitchName(MK.sf.inst,h.p,MK.acc);
   const tw=g.measureText(label).width;g.fillStyle='rgba(255,236,200,.95)';g.fillRect(x+sp,y-sp*1.4,tw+16,sp*1.6);g.fillStyle='#2a1c06';g.fillText(label,x+sp+8,y-sp*.15);
 }
 function mkHit(e){
   const ov=$('#mkOver'),sc=ov.width/ov.clientWidth,x=e.offsetX*sc,y=e.offsetY*sc; // offsetX는 화면 돌리기(회전)에도 맞음
   const m=MK.lay?.meas.find(q=>x>=q.a&&x<=q.b&&y>=q.top-q.sp*5&&y<=q.top+q.sp*9);if(!m)return null;
   const slots=MK.lay.slots,t=Math.max(0,Math.min(slots-1,Math.floor((x-m.cs)/m.sw)));
-  let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=MK.rim?3:sfDrumAt(p).p;   // 림샷은 스네어 자리
+  let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=MK.rim?3:MK.hh?-1:sfDrumAt(p).p;   // 림샷은 스네어 자리, 오픈·클로즈는 하이햇 자리
   return {m,mi:m.i,t,p};
 }
 const mkPush=()=>{MK.hist.push(JSON.stringify(MK.sf));if(MK.hist.length>100)MK.hist.shift();};
@@ -3153,13 +3206,13 @@ function mkPlace(h){
   }else if(h.t+d>slots){MK.hist.pop();toast(`이 마디에 안 들어가요 — 이 자리부터 16분음표 ${slots-h.t}칸 남았어요`,2400);return;}
   else if(MK.rest){ms.notes=ms.notes.filter(n=>n.t!==h.t);ms.notes.push({t:h.t,d,p:null});}
   else{
-    const rim=sf.inst==='drum'&&!!MK.rim,same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
+    const rim=sf.inst==='drum'&&!!MK.rim,hh=sf.inst==='drum'&&!rim&&h.p===-1?MK.hh||null:null,same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
     if(same)ms.notes.splice(ms.notes.indexOf(same),1);
-    if(!same||!!same.x!==rim){   // 같은 자리 다시 누르면 지움 (스네어↔림샷은 바꿔 넣음)
+    if(!same||!!same.x!==rim||(same.hh||null)!==hh){   // 같은 자리 다시 누르면 지움 (스네어↔림샷, 하이햇↔오픈·클로즈는 바꿔 넣음)
       const nv=voice({p:h.p});
       ms.notes=ms.notes.filter(n=>!(n.p==null&&h.t>=n.t&&h.t<n.t+n.d));       // 그 자리의 쉼표는 지움
       ms.notes.forEach(n=>{if(n.p!=null&&n.t===h.t&&voice(n)===nv)n.d=d;});    // 같은 자리 화음은 길이를 맞춤
-      const n={t:h.t,d,p:h.p};if(sf.inst!=='drum'&&MK.acc)n.acc=MK.acc;if(rim)n.x=1;ms.notes.push(n);mkAudition(n);
+      const n={t:h.t,d,p:h.p};if(sf.inst!=='drum'&&MK.acc)n.acc=MK.acc;if(rim)n.x=1;if(hh)n.hh=hh;ms.notes.push(n);mkAudition(n);
     }
   }
   mkRender();mkTools();
@@ -3194,7 +3247,8 @@ async function mkDone(){
 document.querySelectorAll('.mkd').forEach(b=>b.addEventListener('click',()=>{MK.d=+b.dataset.d;MK.erase=false;mkTools();}));
 $('#mkDot').addEventListener('click',()=>{MK.dot=!MK.dot;mkTools();});
 $('#mkRest').addEventListener('click',()=>{MK.rest=!MK.rest;MK.erase=false;mkTools();});
-$('#mkRim').addEventListener('click',()=>{MK.rim=!MK.rim;if(MK.rim){MK.rest=false;MK.erase=false;}mkTools();});
+$('#mkRim').addEventListener('click',()=>{MK.rim=!MK.rim;if(MK.rim){MK.rest=false;MK.erase=false;MK.hh=null;}mkTools();});
+document.querySelectorAll('.mkhh').forEach(b=>b.addEventListener('click',()=>{MK.hh=MK.hh===b.dataset.hh?null:b.dataset.hh;if(MK.hh){MK.rest=false;MK.erase=false;MK.rim=false;}mkTools();}));
 $('#mkErase').addEventListener('click',()=>{MK.erase=!MK.erase;if(MK.erase)MK.rest=false;mkTools();});
 $('#mkSharp').addEventListener('click',()=>{MK.acc=MK.acc===1?0:1;mkTools();});
 $('#mkFlat').addEventListener('click',()=>{MK.acc=MK.acc===-1?0:-1;mkTools();});
