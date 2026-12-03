@@ -757,7 +757,8 @@ function analyzeImage(data,w,h){
       for(const dir of [-1,1]){
         const y0=Math.round(dir<0?yTop:yBot);let best=0,bx=-1;
         for(let sx=Math.round(xc+dir*-0.2*sp);dir<0?sx<=Math.round(xc+0.9*sp):sx>=Math.round(xc-0.9*sp);sx+=dir<0?1:-1){
-          let L=0,miss=0;for(let y=y0;Math.abs(y-y0)<7*sp;y+=dir){if(D(sx,y)||D(sx-1,y)&&D(sx+1,y)){L+=1+miss;miss=0;}else if(++miss>1)break;}
+          // × 머리는 기둥이 팔 끝(가운데에서 반 칸 위)에서 시작 → 처음 0.6칸까지는 빈 줄이 있어도 계속 찾음
+          let L=0,miss=0,seen=false;for(let y=y0;Math.abs(y-y0)<7*sp;y+=dir){if(D(sx,y)||D(sx-1,y)&&D(sx+1,y)){L=Math.abs(y-y0)+1;miss=0;seen=true;}else if((seen||Math.abs(y-y0)>0.6*sp)&&++miss>1)break;}
           if(L>best){best=L;bx=sx;}
         }
         if(best<2.2*sp)continue;
@@ -851,6 +852,10 @@ function analyzeImage(data,w,h){
     }
     return out;
   };
+  // 드럼 음자리표가 안 보이는 악보(앞부분을 잘라 낸 스크린샷 등): 한 단짜리 줄인데 × 머리(심벌·하이햇)가 많으면 드럼으로 봄
+  if(!staves.some(st=>st.drum))for(const g of groups){if(g.length!==1)continue;const st=g[0];
+    const ns=readNotes(st,[st.x0,st.x1],[0,0]).flatMap(m=>m.cols.flatMap(c=>c.ns)),nx=ns.filter(n=>n.x).length;
+    if(nx>=4&&nx>=0.25*ns.length)st.drum=true;}
   const systems=[];
   for(const S0 of groups){
     // 드럼 줄이 있으면 그 줄만 기준으로(멜로디 줄은 무시)
@@ -981,7 +986,8 @@ function dnQuantize(m,slots,sp){
       // cost[k][t]
       let cur=new Float64Array(slots).fill(Infinity),from=[];
       for(let t=0;t<slots;t++){
-        const c0=m.first?0.06*t:(t===0?Math.pow((xs[0]-Xs)/U,2)*0.5:0.5*gc(xs[0]-Xs,t));
+        // 마디 첫 기호(음표·쉼표)는 거의 언제나 첫 박 — 마디선 뒤 여백은 악보마다 달라서(1~2.5칸) 한 칸(U)까지는 벌점 없음
+        const c0=m.first?0.06*t:(t===0?Math.pow(Math.max(0,(xs[0]-Xs)/U-1),2)*0.5:0.5*gc(xs[0]-Xs,t)+0.15);
         cur[t]=c0+prior(t);
       }
       for(let k=1;k<n;k++){
