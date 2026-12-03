@@ -3013,12 +3013,25 @@ const noteSlots=()=>S.created?S.created.slots:S.beats*4;
 function readMeasure(mi,lane,depth){
   const m=S.measures[mi];if(!m)return [];
   const sy=S.systems[m.s];if(!sy||!sy.dn||sy.excluded)return [];
-  const L=sy.dn[Math.min(lane,sy.dn.length-1)];if(!L||L.length!==sy.points.length-1)return [];  // 마디를 고쳐서 개수가 달라지면 못 씀
+  const L0=sy.dn[Math.min(lane,sy.dn.length-1)];if(!L0)return [];
+  const L=dnLane(sy,L0);   // 마디 편집으로 마디선이 바뀌었으면 읽은 음표를 새 마디선 기준으로 다시 나눔
   const dm=L[m.i];if(!dm)return [];
   if(dm.sim)return depth<8&&mi>0?readMeasure(mi-1,lane,depth+1):[];   // % = 앞 마디 그대로
   const slots=noteSlots(),key=`${m.s}:${lane}:${m.i}:${slots}`;
   if(!DNC.has(key))DNC.set(key,dnQuantize(dm,slots,sy.sp));
   return DNC.get(key);
+}
+// 읽은 음표(cols)는 가로 위치 x를 갖고 있으니, 마디선이 바뀌면 x로 새 마디에 다시 담는다 (% 표시는 그 자리가 든 마디로)
+const DNL=new WeakMap();
+function dnLane(sy,L){
+  const pts=sy.points,same=L.length===pts.length-1&&L.every((m,i)=>Math.abs(m.A-pts[i])<=2&&Math.abs(m.B-pts[i+1])<=2);
+  if(same)return L;
+  const key=pts.map(Math.round).join(',')+'|'+sy.rep.join(''),c=DNL.get(L);if(c&&c.key===key)return c.v;
+  const cols=L.flatMap(m=>m.cols||[]),sims=L.filter(m=>m.sim).map(m=>(m.A+m.B)/2);
+  const v=pts.slice(0,-1).map((A,i)=>{const B=pts[i+1],o={A:Math.round(A),B:Math.round(B),cols:cols.filter(c=>c.x>A&&c.x<B)};
+    if(sy.rep[i]&2)o.rs=1;if(sy.rep[i+1]&1)o.re=1;if(i===0)o.first=1;
+    if(!o.cols.some(c=>c.ns.length)&&sims.some(x=>x>A&&x<B))o.sim=1;return o;});
+  DNL.set(L,{key,v});return v;
 }
 function notesAt(j){
   if(S.created)return S.created.byMeasure[S.order[j]]||[];
