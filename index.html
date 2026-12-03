@@ -761,8 +761,9 @@ function analyzeImage(data,w,h){
           if(L>best){best=L;bx=sx;}
         }
         if(best<2.2*sp)continue;
-        const tip=y0+dir*best,cnt=side=>{let n=0,run=0;const xs=Math.round(bx+side*0.35*sp);
-          for(let k=-Math.round(0.3*sp);k<=Math.round(2.6*sp);k++){const y=tip-dir*k;if(D(xs,y))run++;else{if(run>=Math.max(1,0.2*sp))n++;run=0;}}
+        // 기둥 끝에서 머리 쪽으로 훑되, 기둥이 짧으면 머리(가운데에서 0.8칸)에 닿기 전에 멈추고 오선 줄은 건너뜀 — 머리·오선을 꼬리로 세던 문제
+        const tip=y0+dir*best,kMax=Math.round(Math.min(2.6*sp,best-0.8*sp)),cnt=side=>{let n=0,run=0;const xs=Math.round(bx+side*0.35*sp);
+          for(let k=-Math.round(0.3*sp);k<=kMax;k++){const y=tip-dir*k;if(isLR[y]&&!run)continue;if(D(xs,y))run++;else{if(run>=Math.max(1,0.2*sp))n++;run=0;}}
           if(run>=Math.max(1,0.2*sp))n++;return n;};
         const nb=Math.max(cnt(-1),cnt(1));ds.push(nb>=2?1:nb===1?2:4);
       }
