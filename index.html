@@ -1493,14 +1493,18 @@ function laneBox(sy,j){
   const L=sy.lanes;if(!L||L.length<2)return {top:sy.top,bottom:sy.bottom};
   const p=(S.pass&&S.pass[j])||0;return L[Math.min(p,L.length-1)];
 }
+let hlOi=-1;
 function drawHL(){
   updateNext();
   const m=curMeasure();
   if(!m){hl.rect.remove();hl.head.remove();return;}
   const sy=S.systems[m.s],pg=S.pages[sy.page],sp=sy.sp;
   if(hl.rect.ownerSVGElement!==pg.svg){pg.svg.append(hl.rect,hl.head);}
-  const fr=S.pos>=NO()?1:S.pos%1;
-  const ln=laneBox(sy,Math.min(Math.floor(S.pos),NO()-1));
+  const fr=S.pos>=NO()?1:S.pos%1,oi=Math.min(Math.floor(S.pos),NO()-1);
+  // 도돌이표·괄호로 건너뛰어 도착하면 주황 칸을 잠깐 반짝여 눈이 바로 찾게
+  if(oi!==hlOi){const jump=S.playing&&hlOi>=0&&oi===hlOi+1&&S.order[oi]!==S.order[hlOi]+1;hlOi=oi;
+    if(jump&&hl.rect.animate)hl.rect.animate([{fill:'rgba(242,169,59,.6)',strokeWidth:'14px'},{fill:'rgba(242,169,59,.16)',strokeWidth:'4px'}],{duration:900,easing:'ease-out'});}
+  const ln=laneBox(sy,oi);
   const y=ln.top-sp*1.6,h=ln.bottom-ln.top+sp*3.2;
   Object.entries({x:m.x0,y,width:m.x1-m.x0,height:h}).forEach(([k,v])=>hl.rect.setAttribute(k,v));
   const hx=m.x0+(m.x1-m.x0)*fr;
@@ -1508,20 +1512,42 @@ function drawHL(){
 }
 
 // ---------- 화면 따라가기 ----------
-let lastSys=-1;
+let lastSys=-1,scrollAnim=0;
+// 짧고 일정한 시간에 끝나는 스크롤 — 브라우저 'smooth'는 멀리(도돌이표로 되돌아갈 때) 갈수록 오래 걸려 어색했음
+function scrollStage(top,instant){
+  cancelAnimationFrame(scrollAnim);top=Math.max(0,Math.min(top,stage.scrollHeight-stage.clientHeight));
+  const from=stage.scrollTop,d=top-from;if(instant||Math.abs(d)<2){stage.scrollTop=top;return;}
+  const T=Math.abs(d)>stage.clientHeight?340:280,t0=performance.now();
+  const step=ts=>{const k=Math.min(1,(ts-t0)/T),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;stage.scrollTop=from+d*e;if(k<1)scrollAnim=requestAnimationFrame(step);};
+  scrollAnim=requestAnimationFrame(step);
+}
+// 재생 중엔 조금 앞(한 박, 최대 0.8초)을 미리 본다 — 곧 갈 줄이 화면 밖이면(도돌이표·괄호로 건너뜀) 미리 옮겨 둠
+function leadMeasure(){
+  const n=NO();if(!S.playing)return null;
+  const lead=Math.min(1/S.beats,0.8/(S.beats*60/S.bpm));
+  return S.measures[S.order[Math.floor(Math.min(S.pos+lead,n-1e-6))]];
+}
+const sysBox=sy=>{const pg=S.pages[sy.page],sc=pg.el.clientWidth/pg.w;return {a:pg.el.offsetTop+(sy.top-sy.sp*4)*sc,b:pg.el.offsetTop+(sy.bottom+sy.sp*4)*sc};};
 function follow(force){
   const m=curMeasure();if(!m)return;
-  const si=m.s,sy=S.systems[si];
+  const si=m.s,sy=S.systems[si],am=leadMeasure();
   if(S.view==='scroll'){
-    if(si!==lastSys||force){
-      lastSys=si;const pg=S.pages[sy.page],sc=pg.el.clientWidth/pg.w;
-      const y=pg.el.offsetTop+(sy.top-sy.sp*4)*sc-stage.clientHeight*0.16;
-      stage.scrollTo({top:Math.max(0,y),behavior:force?'auto':'smooth'});
+    let ts=si;
+    if(am&&am.s!==si){const b=sysBox(S.systems[am.s]);
+      if(lastSys===am.s||b.a<stage.scrollTop||b.b>stage.scrollTop+stage.clientHeight)ts=am.s;}
+    if(ts!==lastSys||force){
+      lastSys=ts;const t=S.systems[ts],pg=S.pages[t.page],sc=pg.el.clientWidth/pg.w;
+      scrollStage(pg.el.offsetTop+(t.top-t.sp*4)*sc-stage.clientHeight*0.16,force);
     }
   }else{
     let p;
     if(S.view==='page1'){const ahead=Math.min(S.pos+(S.playing?S.look/S.beats:0),NO()-1e-6);p=S.systems[S.measures[S.order[Math.floor(ahead)]].s].page;}
-    else p=Math.max(0,Math.min(sy.page,S.pages.length-2));
+    else{
+      const clamp=q=>Math.max(0,Math.min(q,S.pages.length-2)),shown=q=>S.spread>=0&&q>=S.spread&&q<S.spread+2,ap=am?S.systems[am.s].page:sy.page;
+      if(ap!==sy.page&&!shown(ap))p=clamp(ap);                 // 곧 갈 쪽이 안 보이면 미리 넘김
+      else if(ap!==sy.page&&shown(ap)&&!shown(sy.page))p=S.spread; // 미리 넘긴 채로 유지
+      else p=clamp(sy.page);
+    }
     setSpread(p,force);
   }
 }
