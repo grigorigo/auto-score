@@ -2307,8 +2307,8 @@ function gradeGuideHTML(cur,n){
     +(x.viewAll?'<span class="gc vip">남의 악보 열람</span>':'');
   const howTo=x=>x.k==='new'?'가입하면'
     :x.k==='vip'?'결제 등급 — 결제는 준비 중이라 지금은 관리자에게 문의'
-    :x.k==='premier'?`직접 만든 악보 ${x.up}개 공유하면 <b>결제 없이 자동</b> (또는 결제)`
-    :`직접 만든 악보 ${x.up}개 공유하면 자동`;
+    :x.k==='premier'?`직접 만든 악보 ${x.up}개 공유하면 <b>결제 없이 자동승급</b> (또는 결제)`
+    :`직접 만든 악보 ${x.up}개 공유하면 자동승급`;
   return '<div class="glist">'+GRADES.map(x=>`<div class="gr${x.k===cur?' on':''}" style="--gc:${x.color}">`
       +`<div class="gn">${esc(x.name)}${x.k===cur?' <small>내 등급</small>':''}</div>`
       +`<div class="gp">${chips(x)}</div><div class="gh">${howTo(x)}</div></div>`).join('')+'</div>'
