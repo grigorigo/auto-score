@@ -1976,10 +1976,10 @@ const isAdmin=()=>Auth.id===ADMIN_ID;
 //          → 프리미어 (결제 등급, 직접 만든 악보 100개 공유하면 자동) · VIP (결제 등급 — 지금은 결제가 없어 관리자가 올리고 내림)
 // up = 자동 승급에 필요한 '직접 만든 악보 공유' 합계 (제목이 같으면 한 번만 셈). 서버 claim_grade()와 같은 숫자
 const GRADES=[
-  {k:'new',name:'새 회원',badge:'',color:'#9aa0a6',save:1,up:0,perks:'악보 1개 저장'},
-  {k:'g1',name:'일반-기본',badge:'일반',color:'#8fb4c9',save:5,up:10,perks:'악보 5개 저장'},
-  {k:'g2',name:'일반-프리미어',badge:'일반 P',color:'#6fb3e0',save:10,up:15,perks:'악보 10개 저장'},
-  {k:'g3',name:'일반-VIP',badge:'일반 VIP',color:'#5fc98a',save:20,up:25,perks:'악보 20개 저장'},
+  {k:'new',name:'새 회원',badge:'',color:'#9aa0a6',save:1,up:0,perks:'악보 1개 저장 · 광고 표출'},
+  {k:'g1',name:'일반-기본',badge:'일반',color:'#8fb4c9',save:5,up:10,perks:'악보 5개 저장 · 광고 표출'},
+  {k:'g2',name:'일반-프리미어',badge:'일반 P',color:'#6fb3e0',save:10,up:15,perks:'악보 10개 저장 · 광고 표출'},
+  {k:'g3',name:'일반-VIP',badge:'일반 VIP',color:'#5fc98a',save:20,up:25,perks:'악보 20개 저장 · 광고 표출'},
   {k:'premier',name:'프리미어',badge:'PREMIER',color:'#b58cff',save:50,paid:true,noAds:true,up:100,perks:'악보 50개 저장 · 광고 없음'},
   {k:'vip',name:'VIP',badge:'VIP',color:'#f2c94c',save:Infinity,paid:true,viewAll:true,noAds:true,perks:'악보 무제한 저장 · 광고 없음 + 다른 회원이 저장한 악보 열람'},
 ];
@@ -2299,7 +2299,7 @@ function gradeGuideHTML(cur,n){
     +GRADES.map(x=>`<tr${x.k===cur?' class="on"':''}><td><b style="color:${x.color}">${esc(x.name)}</b></td><td>${esc(x.perks)}</td><td>${howTo(x)}</td></tr>`).join('')+'</table>'
     +'<div class="ghelp">• <b>✏️ 악보 만들기</b>로 직접 만든 악보를 열고 <b>📤 공유</b>를 누르면 1개로 세요. 공유 폴더에서 지운 악보, 제목이 같은 악보, 사진·PDF 악보는 세지 않아요.<br>'
     +'• 개수가 차면 공유하는 순간 <b>자동으로 승급</b>돼요. 한 번 오른 등급은 공유한 악보를 지워도 내려가지 않아요 (관리자만 내릴 수 있어요).<br>'
-    +'• 등급마다 저장할 수 있는 악보 개수가 달라요 (새 회원 1 · 일반-기본 5 · 일반-프리미어 10 · 일반-VIP 20 · 프리미어 50 · VIP 무제한). <b>VIP</b>는 다른 회원이 저장한 악보까지 열어 볼 수 있어요.<br>• 새 회원·일반 등급은 악보를 <b>2개 열 때마다</b>, 악보를 <b>저장할 때마다</b> 광고가 나와요. <b>프리미어·VIP</b>는 광고가 없어요. 이미 저장한 악보는 등급이 낮아져도 그대로 남아요.'
+    +'• 등급마다 저장할 수 있는 악보 개수가 달라요 (새 회원 1 · 일반-기본 5 · 일반-프리미어 10 · 일반-VIP 20 · 프리미어 50 · VIP 무제한). <b>VIP</b>는 다른 회원이 저장한 악보까지 열어 볼 수 있어요. 이미 저장한 악보는 등급이 낮아져도 그대로 남아요.'
     +(n!=null?`<br>• 지금까지 직접 만들어 공유한 악보: <b>${n}개</b>`:'')+'</div>';
 }
 function renderMeGrade(n){
