@@ -3060,7 +3060,18 @@ function drumHit(k,t,out,keep){
     case 'hhopen':{hhChoke(t);const s=ac.createBufferSource();s.buffer=noiseB();const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=6200;
       const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.34,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
       s.connect(f).connect(g).connect(out);s.start(t);s.stop(t+0.95);nodes.push(s);HH.open={g,t};break;}
-    case 'crash':noise('highpass',4000,0,.5,1.3);break;
+    // 크래시: 하이햇(7kHz 위 짧은 '칙')과 달리 ① 때리는 순간 넓은 대역 '챙' ② 1.6kHz부터 퍼지는 '쏴아'를 2.6초 ③ 비정수 배 사각파 금속 울림
+    case 'crash':{noise('bandpass',2500,.5,.55,.25);
+      const w=ac.createBufferSource();w.buffer=noiseB();w.loop=true;
+      const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;
+      const pk=ac.createBiquadFilter();pk.type='peaking';pk.frequency.value=4200;pk.Q.value=.8;pk.gain.value=5;
+      const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.012);g.gain.exponentialRampToValueAtTime(.18,t+.18);g.gain.exponentialRampToValueAtTime(0.0001,t+2.6);
+      w.connect(hp).connect(pk).connect(g).connect(out);w.start(t);w.stop(t+2.65);nodes.push(w);
+      const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=5200;bp.Q.value=.6;
+      const mg=ac.createGain();mg.gain.setValueAtTime(0.0001,t);mg.gain.exponentialRampToValueAtTime(.16,t+.006);mg.gain.exponentialRampToValueAtTime(0.0001,t+1.9);bp.connect(mg).connect(out);
+      for(const fq of [205.3,304.4,369.6,522.7,540,800]){const o=ac.createOscillator();o.type='square';o.frequency.value=fq*1.37;const og=ac.createGain();og.gain.value=.16;
+        o.connect(og).connect(bp);o.start(t);o.stop(t+1.95);nodes.push(o);}
+      break;}
     case 'ride':noise('bandpass',5200,2,.35,.75);tone('sine',620,0,0,.08,.7);break;
     case 'tom1':tone('sine',230,150,.25,.8,.38);break;
     case 'tom2':tone('sine',175,115,.25,.8,.42);break;
