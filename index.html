@@ -477,6 +477,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <select id="mkBeats"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option></select>
     <span class="lbl">♩=</span><input id="mkBpm" type="number" min="30" max="300" step="1">
     <button class="btn" id="mkPlay">▶ 들어 보기</button>
+    <label class="btn" id="mkPhotoBtn" title="드럼 악보 사진·PDF를 올리면 음표를 읽어서 여기에 넣어 줘요 (읽은 뒤 고칠 수 있어요)">📷 사진에서 가져오기<input type="file" id="mkPhoto" accept="image/*,application/pdf,.pdf" multiple hidden></label>
     <button class="btn primary" id="mkDone">완성하고 열기</button>
     <button class="btn sq" id="mkClose" title="닫기 (만든 내용은 이 브라우저에 임시 보관)">✕</button>
   </div>
@@ -492,6 +493,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
     <button class="btn" id="mkAdd">＋ 마디</button><button class="btn" id="mkDel">－ 마지막 마디</button>
+    <button class="btn" id="mkWide" title="고른 마디를 넓게 (음표 놓기 쉽게 · 완성된 악보에도 넓게)">↔ 마디 넓게</button><button class="btn" id="mkNarrow" title="고른 마디를 좁게">→← 좁게</button>
     <button class="btn" id="mkRs" title="고른 마디 앞에 도돌이표 시작">‖: 시작</button><button class="btn" id="mkRe" title="고른 마디 뒤에 도돌이표 끝">:‖ 끝</button>
     <button class="btn" id="mkUndo" title="되돌리기 (Ctrl+Z)">↶</button>
     <span class="tip" id="mkTip"></span>
@@ -996,6 +998,33 @@ function dnQuantize(m,slots,sp){
   }
   return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{}),...(q.hh?{hh:q.hh}:{})})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
 }
+// 사진·PDF에서 읽은 드럼 줄(analyzeImage의 systems) → 악보 만들기 데이터(sf.measures). 편집기 '📷 사진에서 가져오기'
+// 자리는 가장 가까운 북·심벌로 맞추고, 길이는 같은 성부(손/발)의 다음 음까지(박 경계 안, 4·2·1칸), 빈 칸은 쉼표. % 는 앞 마디 복사
+function photoToSF(systems,slots){
+  const out=[],fit=(t,lim)=>[4,2,1].find(v=>v<=lim&&v<=4-(t%4))||1;
+  for(const sy of systems){
+    if(!sy.dn||!sy.dn[0])continue;
+    for(const m of sy.dn[0]){
+      const o={notes:[]};if(m.rs)o.rs=true;if(m.re)o.re=true;
+      if(m.sim){if(out.length)o.notes=out[out.length-1].notes.map(n=>({...n}));out.push(o);continue;}
+      const seen=new Set(),raw=[];
+      for(const n of dnQuantize(m,slots,sy.sp)){const d=sfDrumAt(n.p),q={t:n.t,p:d.p};
+        if(n.x&&d.k==='snare')q.x=1;if(n.hh&&d.k==='hihat')q.hh=n.hh;
+        const key=q.t+':'+q.p;if(seen.has(key))continue;seen.add(key);raw.push(q);}
+      for(const foot of [false,true]){
+        const vs=raw.filter(n=>!!sfDrumAt(n.p).foot===foot);if(!vs.length)continue;
+        const ts=[...new Set(vs.map(n=>n.t))].sort((a,b)=>a-b);
+        const rests=(a,b)=>{for(let r=a;r<b;){const d=fit(r,b-r);if(!o.notes.some(q=>q.p==null&&q.t===r&&q.d===d))o.notes.push({t:r,d,p:null});r+=d;}};
+        rests(0,ts[0]);
+        ts.forEach((t,i)=>{const nx=i+1<ts.length?ts[i+1]:slots,d=fit(t,nx-t);
+          for(const n of vs.filter(q=>q.t===t))o.notes.push({...n,d});
+          rests(t+d,nx);});
+      }
+      out.push(o);
+    }
+  }
+  return out;
+}
 
 /* 테스트용 예제 악보를 그린다 (mk(w,h) → canvas) */
 function makeExample(mk,kind){
@@ -1136,7 +1165,11 @@ const sfPitchName=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7
 function renderSF(mk,sf,mode){
   const sp=20,W=2000,X0=150,X1=1850,MPL=4,slots=sf.beats*4,drum=sf.inst==='drum',edit=mode==='edit';
   const SYS=drum?290:300,   // 드럼: 위 기둥 끝의 하이햇 o/+ 표시가 윗줄 발 기둥과 겹치지 않게
-nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
+nM=Math.max(1,sf.measures.length);
+  // 마디 폭 w(1~4배, 편집기 '↔ 넓게'): 한 줄에 폭 합이 4가 넘지 않게 채움. 마지막이 아닌 줄은 줄 끝까지 맞춤
+  const MW=m=>Math.min(MPL,Math.max(1,+(m&&m.w)||1)),rows=[];
+  {let i0=0,sum=0;for(let i=0;i<nM;i++){const w=MW(sf.measures[i]);if(i>i0&&sum+w>MPL+1e-6){rows.push({m0:i0,m1:i,sum});i0=i;sum=0;}sum+=w;}rows.push({m0:i0,m1:nM,sum});}
+  const nSys=rows.length;
   const pages=[],plan=[];
   const newPage=h=>{const c=mk(W,h),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,h);return {c,g};};
   if(edit){pages.push(newPage(160+nSys*SYS));for(let s=0;s<nSys;s++)plan.push({page:0,top:150+s*SYS});}
@@ -1147,8 +1180,8 @@ nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
   if(!edit){const g=pages[0].g;g.fillStyle='#111';g.textAlign='center';g.font='bold 60px serif';g.fillText(sf.title||'제목 없음',W/2,170);
     g.font='30px serif';g.fillText(`${drum?'드럼':sf.inst==='bass'?'낮은음자리표':'높은음자리표'} · ♩ = ${sf.bpm} · ${sf.beats}/4`,W/2,225);g.textAlign='left';}
   for(let s=0;s<nSys;s++){
-    const {page,top}=plan[s],g=pages[page].g,m0=s*MPL,m1=Math.min(nM,m0+MPL),head=(s===0?7.5:4.5)*sp,mw=(X1-X0-head)/MPL;
-    const end=X0+head+(m1-m0)*mw,yOf=p=>top+p*sp/2;
+    const {page,top}=plan[s],g=pages[page].g,{m0,m1,sum}=rows[s],head=(s===0?7.5:4.5)*sp,mw=(X1-X0-head)/(s<nSys-1?sum:Math.max(sum,MPL));
+    const end=X0+head+sum*mw,yOf=p=>top+p*sp/2;let ax=X0+head;
     g.fillStyle='#111';g.strokeStyle='#111';
     for(let i=0;i<5;i++)g.fillRect(X0,Math.round(top+i*sp-1),end-X0,2.5);
     g.fillRect(X0-1.5,top-1,3,4*sp+2);
@@ -1164,7 +1197,7 @@ nM=Math.max(1,sf.measures.length),nSys=Math.ceil(nM/MPL);
     else{g.font=`${sp*.9}px sans-serif`;g.fillText(String(m0+1),X0,top-sp*1.4);}
     const pts=[X0],rep=[0];
     for(let i=m0;i<m1;i++){
-      const ms=sf.measures[i]||{notes:[]},a=X0+head+(i-m0)*mw,b=a+mw;
+      const ms=sf.measures[i]||{notes:[]},a=ax,b=a+MW(ms)*mw;ax=b;
       const dots=x=>{for(const yy of [top+1.5*sp,top+2.5*sp]){g.beginPath();g.arc(x,yy,sp*.24,0,Math.PI*2);g.fill();}};
       if(ms.rs){g.fillRect(a,top-1,sp*.5,4*sp+2);g.fillRect(a+sp*.75,top-1,3,4*sp+2);dots(a+sp*1.3);rep[rep.length-1]|=2;}
       if(ms.re){g.fillRect(b-sp*.5,top-1,sp*.5,4*sp+2);g.fillRect(b-sp*.95,top-1,3,4*sp+2);dots(b-sp*1.5);}
@@ -3194,8 +3227,8 @@ function mkTools(){
   document.querySelectorAll('.mkhh').forEach(b=>{b.classList.toggle('hide',MK.sf.inst!=='drum');b.classList.toggle('on',MK.sf.inst==='drum'&&MK.hh===b.dataset.hh);});
   const m=MK.sf.measures[MK.sel];$('#mkRs').classList.toggle('on',!!m?.rs);$('#mkRe').classList.toggle('on',!!m?.re);
   $('#mkTip').textContent=MK.erase?'지우개: 지울 음표·쉼표를 누르세요'
-    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요'
-    :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요';
+    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요 · 마디가 좁으면 마디를 고르고 ↔ 마디 넓게'
+    :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요 · 마디가 좁으면 마디를 고르고 ↔ 마디 넓게';
 }
 function mkRender(){
   const r=renderSF(mkCanvas,MK.sf,'edit'),src=r.canvases[0],cv=$('#mkCanvas'),ov=$('#mkOver');
@@ -3287,6 +3320,40 @@ $('#mkAdd').addEventListener('click',()=>{mkPush();MK.sf.measures.push({notes:[]
 $('#mkDel').addEventListener('click',()=>{const ms=MK.sf.measures;if(ms.length<=1)return;
   if(ms[ms.length-1].notes.length&&!confirmTwice('mkdel','마지막 마디에 음표가 있어요. 한 번 더 누르면 지워요'))return;
   mkPush();ms.pop();MK.sel=Math.min(MK.sel,ms.length-1);mkRender();mkTools();});
+// 📷 사진에서 가져오기: 드럼 악보 사진·PDF → 그림 인식(analyzeImage) → photoToSF → 편집기에 넣기 (비어 있으면 바꾸고, 아니면 뒤에 붙임)
+async function mkImport(list){
+  const files=[...list].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||f.type.startsWith('image/'));
+  if(!files.length){toast('사진이나 PDF 파일을 골라 주세요');return;}
+  mkStopPlay();
+  const busy=$('#busy');busy.textContent='사진에서 음표 읽는 중…';busy.classList.add('show');
+  try{
+    files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    const cvs=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))await loadPdf(f,cvs);else cvs.push(await loadImage(f));}
+    const slots=MK.sf.beats*4,got=[];
+    for(let i=0;i<cvs.length;i++){busy.textContent=`사진에서 음표 읽는 중… (${i+1}/${cvs.length})`;await new Promise(r=>setTimeout(r,0));
+      const c=cvs[i],sys=analyzeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).systems;
+      got.push(...photoToSF(sys,slots));}
+    if(!got.length){toast('드럼 줄을 찾지 못했어요. 오선이 반듯하고 또렷하게 나온 드럼 악보 사진으로 다시 해 주세요',4500);return;}
+    mkPush();
+    const ms=MK.sf.measures,empty=ms.every(m=>!(m.notes||[]).length&&!m.rs&&!m.re);
+    if(empty){MK.sf.measures=got;MK.sel=0;}else{MK.sel=ms.length;ms.push(...got);}
+    if(!MK.sf.title)MK.sf.title=files[0].name.replace(/\.[^.]+$/,'');
+    MK.sf.inst='drum';mkSync();mkRender();mkTools();
+    const nn=got.reduce((s,m)=>s+m.notes.filter(n=>n.p!=null).length,0);
+    toast(`${got.length}마디 · 음표 ${nn}개를 읽었어요${empty?'':' (뒤에 붙였어요)'}. 틀린 곳은 눌러서 고쳐 주세요 · ↶로 되돌리기`,5000);
+  }catch(e){console.error(e);toast('사진을 읽지 못했어요: '+(e.message||e),4000);}
+  finally{busy.classList.remove('show');$('#mkPhoto').value='';}
+}
+$('#mkPhoto').addEventListener('change',e=>mkImport(e.target.files));
+// 고른 마디 폭: 1 → 1.5 → 2 → 3 → 4배(한 줄 전체)
+const MK_W=[1,1.5,2,3,4];
+function mkWidth(dir){const m=MK.sf.measures[MK.sel];if(!m)return;const cur=+m.w||1;
+  const nx=dir>0?MK_W.find(v=>v>cur+1e-6):[...MK_W].reverse().find(v=>v<cur-1e-6);
+  if(nx==null){toast(dir>0?'이미 한 줄 전체 폭이에요':'이미 기본 폭이에요',1400);return;}
+  mkPush();if(nx===1)delete m.w;else m.w=nx;mkRender();mkTools();
+  toast(`${MK.sel+1}마디 폭: ${nx===4?'한 줄 전체':nx===1?'기본':nx+'배'}`,1400);}
+$('#mkWide').addEventListener('click',()=>mkWidth(1));
+$('#mkNarrow').addEventListener('click',()=>mkWidth(-1));
 $('#mkRs').addEventListener('click',()=>{mkPush();const m=MK.sf.measures[MK.sel];m.rs=!m.rs;mkRender();mkTools();});
 $('#mkRe').addEventListener('click',()=>{mkPush();const m=MK.sf.measures[MK.sel];m.re=!m.re;mkRender();mkTools();});
 $('#mkUndo').addEventListener('click',()=>{const s=MK.hist.pop();if(!s){toast('되돌릴 게 없어요',1200);return;}MK.sf=JSON.parse(s);mkSync();mkRender();mkTools();});
