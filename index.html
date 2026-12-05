@@ -483,7 +483,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   </div>
   <div class="mktools">
     <span class="lbl">길이</span>
-    <button class="btn mkd" data-d="16" title="온음표">𝅝 온</button><button class="btn mkd" data-d="8" title="2분음표">𝅗𝅥 2분</button><button class="btn mkd" data-d="4" title="4분음표">♩ 4분</button><button class="btn mkd" data-d="2" title="8분음표">♪ 8분</button><button class="btn mkd" data-d="1" title="16분음표">𝅘𝅥𝅯 16분</button>
+    <button class="btn mkd" data-d="16" title="온음표">𝅝 온</button><button class="btn mkd" data-d="8" title="2분음표">𝅗𝅥 2분</button><button class="btn mkd" data-d="4" title="4분음표">♩ 4분</button><button class="btn mkd" data-d="2" title="8분음표">♪ 8분</button><button class="btn mkd" data-d="1" title="16분음표">𝅘𝅥𝅯 16분</button><button class="btn mkd" data-d="0.5" title="32분음표 — 넓힌 마디(↔ 마디 넓게)에서만">𝅘𝅥𝅰 32분</button>
     <button class="btn" id="mkDot" title="점음표 (길이 1.5배)">· 점</button>
     <button class="btn" id="mkRest" title="쉼표 넣기">쉼표</button>
     <button class="btn" id="mkRim" title="림샷: 켜고 누르면 스네어 자리에 × 머리(림샷)">× 림샷</button>
@@ -493,7 +493,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
     <button class="btn" id="mkAdd">＋ 마디</button><button class="btn" id="mkDel">－ 마지막 마디</button>
-    <button class="btn" id="mkWide" title="고른 마디를 넓게 (음표 놓기 쉽게 · 완성된 악보에도 넓게)">↔ 마디 넓게</button><button class="btn" id="mkNarrow" title="고른 마디를 좁게">→← 좁게</button>
+    <button class="btn" id="mkWide" title="고른 마디를 넓게 — 넓히면 32분음표 칸이 생겨요 (완성된 악보에도 넓게)">↔ 마디 넓게</button><button class="btn" id="mkNarrow" title="고른 마디를 좁게">→← 좁게</button>
+    <label class="btn" id="mkPhoto1Btn" title="고른 마디 하나만 사진(그 마디를 잘라 낸 사진)에서 읽어 넣어요. 넣고 나면 다음 마디가 골라져요">📷 이 마디만 사진으로<input type="file" id="mkPhoto1" accept="image/*,application/pdf,.pdf" hidden></label>
     <button class="btn" id="mkRs" title="고른 마디 앞에 도돌이표 시작">‖: 시작</button><button class="btn" id="mkRe" title="고른 마디 뒤에 도돌이표 끝">:‖ 끝</button>
     <button class="btn" id="mkUndo" title="되돌리기 (Ctrl+Z)">↶</button>
     <span class="tip" id="mkTip"></span>
@@ -573,7 +574,7 @@ function otsu(hist,total){
 }
 
 /* 이미지(RGBA)에서 오선 → 시스템(한 줄) → 마디선을 찾는다 */
-function analyzeImage(data,w,h){
+function analyzeImage(data,w,h,opts){
   const N=w*h,dark=new Uint8Array(N),hist=new Uint32Array(256),gray=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4){
     const g=data[j+3]<128?255:((data[j]*77+data[j+1]*150+data[j+2]*29)>>8);
@@ -842,9 +843,13 @@ function analyzeImage(data,w,h){
     return out;
   };
   // 드럼 음자리표가 안 보이는 악보(앞부분을 잘라 낸 스크린샷 등): 한 단짜리 줄인데 × 머리(심벌·하이햇)가 많으면 드럼으로 봄
-  if(!staves.some(st=>st.drum))for(const g of groups){if(g.length!==1)continue;const st=g[0];
-    const ns=readNotes(st,[st.x0,st.x1],[0,0]).flatMap(m=>m.cols.flatMap(c=>c.ns)),nx=ns.filter(n=>n.x).length;
-    if(nx>=4&&nx>=0.25*ns.length)st.drum=true;}
+  // opts.drum(편집기 '이 마디만 사진으로'): 잘라 낸 한 마디처럼 × 머리가 적어도 음표가 있는 단 하나를 드럼으로 (× 많고 아래쪽 단 우선)
+  if(!staves.some(st=>st.drum)){let best=null;
+    for(const g of groups){if(g.length!==1)continue;const st=g[0];
+      const ns=readNotes(st,[st.x0,st.x1],[0,0]).flatMap(m=>m.cols.flatMap(c=>c.ns)),nx=ns.filter(n=>n.x).length;
+      if(nx>=4&&nx>=0.25*ns.length)st.drum=true;
+      else if(opts&&opts.drum&&ns.length){const sc=nx*10+ns.length+st.top/h;if(!best||sc>best.sc)best={st,sc};}}
+    if(best&&!staves.some(st=>st.drum))best.st.drum=true;}
   const systems=[];
   for(const S0 of groups){
     // 드럼 줄이 있으면 그 줄만 기준으로(멜로디 줄은 무시)
@@ -1000,24 +1005,27 @@ function dnQuantize(m,slots,sp){
 }
 // 사진·PDF에서 읽은 드럼 줄(analyzeImage의 systems) → 악보 만들기 데이터(sf.measures). 편집기 '📷 사진에서 가져오기'
 // 자리는 가장 가까운 북·심벌로 맞추고, 길이는 같은 성부(손/발)의 다음 음까지(박 경계 안, 4·2·1칸), 빈 칸은 쉼표. % 는 앞 마디 복사
-function photoToSF(systems,slots){
-  const out=[],fit=(t,lim)=>[4,2,1].find(v=>v<=lim&&v<=4-(t%4))||1;
+// res=2: 넓힌 마디(32분 칸)에 넣을 때 — 32분 단위로 읽고 t·d는 16분 단위(0.5 간격)로 돌려줌
+function photoToSF(systems,slots,res){
+  res=res===2?2:1;
+  const out=[],B=4*res,VAL=res===2?[8,4,2,1]:[4,2,1],fit=(t,lim)=>VAL.find(v=>v<=lim&&v<=B-(t%B))||1;
   for(const sy of systems){
     if(!sy.dn||!sy.dn[0])continue;
     for(const m of sy.dn[0]){
       const o={notes:[]};if(m.rs)o.rs=true;if(m.re)o.re=true;
       if(m.sim){if(out.length)o.notes=out[out.length-1].notes.map(n=>({...n}));out.push(o);continue;}
       const seen=new Set(),raw=[];
-      for(const n of dnQuantize(m,slots,sy.sp)){const d=sfDrumAt(n.p),q={t:n.t,p:d.p};
+      const S2=slots*res;
+      for(const n of dnQuantize(m,S2,sy.sp)){const d=sfDrumAt(n.p),q={t:n.t,p:d.p};
         if(n.x&&d.k==='snare')q.x=1;if(n.hh&&d.k==='hihat')q.hh=n.hh;
         const key=q.t+':'+q.p;if(seen.has(key))continue;seen.add(key);raw.push(q);}
       for(const foot of [false,true]){
         const vs=raw.filter(n=>!!sfDrumAt(n.p).foot===foot);if(!vs.length)continue;
         const ts=[...new Set(vs.map(n=>n.t))].sort((a,b)=>a-b);
-        const rests=(a,b)=>{for(let r=a;r<b;){const d=fit(r,b-r);if(!o.notes.some(q=>q.p==null&&q.t===r&&q.d===d))o.notes.push({t:r,d,p:null});r+=d;}};
+        const rests=(a,b)=>{for(let r=a;r<b;){const d=fit(r,b-r);if(!o.notes.some(q=>q.p==null&&q.t===r/res&&q.d===d/res))o.notes.push({t:r/res,d:d/res,p:null});r+=d;}};
         rests(0,ts[0]);
-        ts.forEach((t,i)=>{const nx=i+1<ts.length?ts[i+1]:slots,d=fit(t,nx-t);
-          for(const n of vs.filter(q=>q.t===t))o.notes.push({...n,d});
+        ts.forEach((t,i)=>{const nx=i+1<ts.length?ts[i+1]:S2,d=fit(t,nx-t);
+          for(const n of vs.filter(q=>q.t===t))o.notes.push({...n,t:t/res,d:d/res});
           rests(t+d,nx);});
       }
       out.push(o);
@@ -1155,8 +1163,9 @@ const SF_DRUM=[
 const sfDrumAt=p=>SF_DRUM.reduce((a,b)=>Math.abs(b.p-p)<Math.abs(a.p-p)?b:a);
 // 음표 하나 → 칠 악기 이름. 스네어 자리에 × 머리(n.x)면 림샷
 const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k==='hihat'&&n.hh==='o'?'hhopen':d.k;};
-const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:1;          // 점을 뺀 기본 길이
-const sfDotted=d=>d===3||d===6||d===12;
+const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:d>=1?1:.5;   // 점을 뺀 기본 길이 (16분 단위, 0.5 = 32분)
+const sfDotted=d=>d===1.5||d===3||d===6||d===12;
+const sfFine=m=>(+(m&&m.w)||1)>=1.5;   // 넓힌 마디(1.5배 이상)는 32분 칸까지
 // 멜로디 음높이: 높은음자리표 맨 윗줄 = 파(F5), 낮은음자리표 맨 윗줄 = 라(A3)
 const sfDia=(inst,p)=>(inst==='bass'?26:38)-p;               // 온음 번호 (옥타브×7 + 도레미 자리)
 const sfMidi=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7)+7)%7;return 12*(o+1)+[0,2,4,5,7,9,11][l]+(acc||0);};
@@ -1204,9 +1213,9 @@ nM=Math.max(1,sf.measures.length);
       else if(i===nM-1){g.fillRect(b-sp*.5,top-1,sp*.5,4*sp+2);g.fillRect(b-sp*.95,top-1,3,4*sp+2);}
       else g.fillRect(b-1.5,top-1,3,4*sp+2);
       pts.push(b);rep.push(ms.re?1:0);
-      const cs=a+sp*(ms.rs?2.4:1.3),ce=b-sp*(ms.re?2.2:.9),sw=(ce-cs)/slots,xOf=t=>cs+(t+.5)*sw;
-      meas.push({i,page,top,a,b,cs,sw,sp});
-      if(edit){for(let t=0;t<=slots;t++){g.fillStyle=t%4===0?'rgba(61,123,255,.22)':'rgba(61,123,255,.08)';g.fillRect(cs+t*sw-1,top-sp*3,2,sp*10);}g.fillStyle='#111';}
+      const fine=sfFine(ms),xo=fine?.25:.5,cs=a+sp*(ms.rs?2.4:1.3),ce=b-sp*(ms.re?2.2:.9),sw=(ce-cs)/slots,xOf=t=>cs+(t+xo)*sw;
+      meas.push({i,page,top,a,b,cs,sw,sp,fine,xo});
+      if(edit){for(let t=0;t<=slots;t+=fine?.5:1){g.fillStyle=t%4===0?'rgba(61,123,255,.22)':t%1?'rgba(61,123,255,.045)':'rgba(61,123,255,.08)';g.fillRect(cs+t*sw-1,top-sp*3,2,sp*10);}g.fillStyle='#111';}
       sfDrawNotes(g,ms.notes||[],{xOf,yOf,sp,drum,slots,cs,ce,top});
     }
     sysOut[page].push({x0:X0,x1:end,top,bottom:top+4*sp,sp,points:pts,rep,brk:[],kind:drum?'drum':'other',nStaves:1,
@@ -1233,7 +1242,7 @@ function sfDrawNotes(g,notes,o){
     else if(base===8)g.fillRect(x-sp*.6,y(4)-sp*.5,sp*1.2,sp*.5);
     else if(base===4){g.lineWidth=sp*.22;g.beginPath();g.moveTo(x-sp*.25,y(1.2));g.lineTo(x+sp*.35,y(2.6));g.lineTo(x-sp*.3,y(4));g.lineTo(x+sp*.3,y(5.2));
       g.quadraticCurveTo(x-sp*.6,y(4.8),x-sp*.1,y(6.6));g.stroke();}
-    else{const n=base===2?1:2;g.lineWidth=2.6;g.beginPath();g.moveTo(x+sp*.45,y(2.6));g.lineTo(x-sp*.15,y(6.4));g.stroke();
+    else{const n=base===2?1:base===1?2:3;g.lineWidth=2.6;g.beginPath();g.moveTo(x+sp*.45,y(2.6));g.lineTo(x-sp*.15,y(6.4));g.stroke();
       for(let k=0;k<n;k++){g.beginPath();g.arc(x-sp*.25+k*sp*.18,y(3.2+k*1.6),sp*.2,0,Math.PI*2);g.fill();
         g.beginPath();g.moveTo(x-sp*.2+k*sp*.18,y(3.2+k*1.6));g.quadraticCurveTo(x+sp*.2,y(3.4+k*1.6),x+sp*.45-k*sp*.18,y(2.6+k*1.6));g.stroke();}}
     if(dotted){g.beginPath();g.arc(x+sp*.9,y(3),sp*.16,0,Math.PI*2);g.fill();}};
@@ -1270,14 +1279,15 @@ function sfDrawNotes(g,notes,o){
         const tip=up?Math.min(...ch.map(tipOf)):Math.max(...ch.map(tipOf));
         for(const q of ch)g.fillRect(sx(q)-1.2,Math.min(tip,up?yOf(q.maxP):yOf(q.minP)),2.4,Math.abs((up?yOf(q.maxP):yOf(q.minP))-tip));
         const bh=sp*.5,by=up?tip:tip-bh;g.fillRect(sx(ch[0])-1.2,by,sx(ch[ch.length-1])-sx(ch[0])+2.4,bh);
-        const by2=up?by+sp*.8:by-sp*.8;
-        ch.forEach((q,k)=>{if(q.base!==1)return;const nx=ch[k+1],pv=ch[k-1];
-          if(nx&&nx.base===1)g.fillRect(sx(q)-1.2,by2,sx(nx)-sx(q)+2.4,bh);
-          else if(!(pv&&pv.base===1)){const L=sp*1.1;nx?g.fillRect(sx(q),by2,L,bh):g.fillRect(sx(q)-L,by2,L,bh);}});
+        // 둘째 빔(16분 이하)·셋째 빔(32분): 이웃도 그만큼 짧으면 잇고, 아니면 토막
+        for(const [lv,lim] of [[1,1],[2,.5]]){const by2=up?by+sp*.8*lv:by-sp*.8*lv;
+          ch.forEach((q,k)=>{if(q.base>lim)return;const nx=ch[k+1],pv=ch[k-1];
+            if(nx&&nx.base<=lim)g.fillRect(sx(q)-1.2,by2,sx(nx)-sx(q)+2.4,bh);
+            else if(!(pv&&pv.base<=lim)){const L=sp*(lim<1?.8:1.1);nx?g.fillRect(sx(q),by2,L,bh):g.fillRect(sx(q)-L,by2,L,bh);}});}
       }else{
         const q=ch[0];if(q.base>=16)continue;
         const tip=tipOf(q),y0=up?yOf(q.maxP):yOf(q.minP);g.fillRect(sx(q)-1.2,Math.min(tip,y0),2.4,Math.abs(y0-tip));
-        const nf=q.base===2?1:q.base===1?2:0;g.lineWidth=2.6;
+        const nf=q.base===2?1:q.base===1?2:q.base<1?3:0;g.lineWidth=2.6;
         for(let k=0;k<nf;k++){const fy=tip+(up?1:-1)*k*sp*.8;g.beginPath();g.moveTo(sx(q),fy);
           g.bezierCurveTo(sx(q)+sp*.9,fy+(up?1:-1)*sp*.8,sx(q)+sp*1.1,fy+(up?1:-1)*sp*1.6,sx(q)+sp*.5,fy+(up?1:-1)*sp*2.4);g.stroke();}
       }
@@ -3183,14 +3193,14 @@ function noteSchedule(){
   if(synced()&&M.playing()){const mt=mediaNow(),r=M.rate()||1;pos0=Math.max(posFromSong(mt),SG.startPos);timeOf=p=>ac.currentTime+(songTimeOf(p)-mt)/r;}
   else if(S.playing&&A&&!songOn()&&!A.perf){pos0=Math.max(posAt(now()),A.startPos);timeOf=p=>A.t0+A.countSec+(p-A.startPos)*spm();}
   else{NQ.j=null;return;}
-  const slots=noteSlots(),n=NO();
-  if(NQ.j===null){let j=Math.floor(pos0),s=Math.ceil((pos0-j)*slots-1e-6);if(s>=slots){j++;s=0;}NQ.j=j;NQ.s=s;}
-  for(let k=0;k<256;k++){
+  const slots=noteSlots(),H=slots*2,n=NO();   // 32분(0.5칸) 단위로 훑음 — NQ.s는 반 칸 번호
+  if(NQ.j===null){let j=Math.floor(pos0),s=Math.ceil((pos0-j)*H-1e-6);if(s>=H){j++;s=0;}NQ.j=j;NQ.s=s;}
+  for(let k=0;k<512;k++){
     if(NQ.j>=n)break;
-    const tt=timeOf(NQ.j+NQ.s/slots);if(tt>ac.currentTime+LA())break;
+    const tt=timeOf(NQ.j+NQ.s/H);if(tt>ac.currentTime+LA())break;
     if(tt>=ac.currentTime-0.03){const spS=spm()/slots;
-      for(const x of notesAt(NQ.j))if(x.t===NQ.s&&x.p!=null)playNote(inst,x,tt,(x.d||1)*spS,null,true);}
-    if(++NQ.s>=slots){NQ.s=0;NQ.j++;}
+      for(const x of notesAt(NQ.j))if(x.t*2===NQ.s&&x.p!=null)playNote(inst,x,tt,(x.d||1)*spS,null,true);}
+    if(++NQ.s>=H){NQ.s=0;NQ.j++;}
   }
 }
 
@@ -3200,7 +3210,7 @@ function kitFlash(k){const el=document.querySelector(`#kitSvg .pc[data-k="${k}"]
 function kitTick(){
   if(!Kit.on||!playsDrum())return;
   if(!(S.playing||(synced()&&M.playing())))return;
-  const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*noteSlots()),key=j+':'+s;
+  const n=NO();if(!n)return;const j=Math.min(Math.floor(S.pos),n-1),s=Math.floor((S.pos-j)*noteSlots()*2)/2,key=j+':'+s;
   if(key===Kit.key)return;Kit.key=key;
   for(const x of notesAt(j))if(x.t===s&&x.p!=null)kitFlash(drumKey(x));
 }
@@ -3227,8 +3237,8 @@ function mkTools(){
   document.querySelectorAll('.mkhh').forEach(b=>{b.classList.toggle('hide',MK.sf.inst!=='drum');b.classList.toggle('on',MK.sf.inst==='drum'&&MK.hh===b.dataset.hh);});
   const m=MK.sf.measures[MK.sel];$('#mkRs').classList.toggle('on',!!m?.rs);$('#mkRe').classList.toggle('on',!!m?.re);
   $('#mkTip').textContent=MK.erase?'지우개: 지울 음표·쉼표를 누르세요'
-    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요 · 마디가 좁으면 마디를 고르고 ↔ 마디 넓게'
-    :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요 · 마디가 좁으면 마디를 고르고 ↔ 마디 넓게';
+    :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요 · 마디를 고르고 ↔ 마디 넓게를 누르면 넓어지고 32분음표 칸이 생겨요'
+    :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요 · 마디를 고르고 ↔ 마디 넓게를 누르면 넓어지고 32분음표 칸이 생겨요';
 }
 function mkRender(){
   const r=renderSF(mkCanvas,MK.sf,'edit'),src=r.canvases[0],cv=$('#mkCanvas'),ov=$('#mkOver');
@@ -3242,7 +3252,7 @@ function mkOverlay(){
   if(sel){g.fillStyle='rgba(242,169,59,.10)';g.strokeStyle='rgba(242,169,59,.9)';g.lineWidth=3;g.fillRect(sel.a,sel.top-sel.sp*3,sel.b-sel.a,sel.sp*10);g.strokeRect(sel.a,sel.top-sel.sp*3,sel.b-sel.a,sel.sp*10);}
   const pl=MK.playing?.cur;if(pl){const q=MK.lay.meas.find(x=>x.i===pl.mi);if(q){g.fillStyle='rgba(229,103,74,.85)';g.fillRect(q.cs+pl.t*q.sw,q.top-q.sp*2.5,4,q.sp*9);}}
   const h=MK.hover;if(!h||MK.playing)return;
-  const x=h.m.cs+(h.t+.5)*h.m.sw,y=h.m.top+h.p*h.m.sp/2,sp=h.m.sp;
+  const x=h.m.cs+(h.t+h.m.xo)*h.m.sw,y=h.m.top+h.p*h.m.sp/2,sp=h.m.sp;
   g.fillStyle=MK.erase?'rgba(229,103,74,.5)':'rgba(242,169,59,.6)';g.strokeStyle=g.fillStyle;
   if(MK.rest){g.fillRect(x-sp*.6,h.m.top+sp*1.5,sp*1.2,sp);}
   else{g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);g.fill();}
@@ -3253,15 +3263,16 @@ function mkOverlay(){
 function mkHit(e){
   const ov=$('#mkOver'),sc=ov.width/ov.clientWidth,x=e.offsetX*sc,y=e.offsetY*sc; // offsetX는 화면 돌리기(회전)에도 맞음
   const m=MK.lay?.meas.find(q=>x>=q.a&&x<=q.b&&y>=q.top-q.sp*5&&y<=q.top+q.sp*9);if(!m)return null;
-  const slots=MK.lay.slots,t=Math.max(0,Math.min(slots-1,Math.floor((x-m.cs)/m.sw)));
+  const slots=MK.lay.slots,st=m.fine?.5:1,t=Math.max(0,Math.min(slots-st,Math.floor((x-m.cs)/m.sw/st)*st));   // 넓힌 마디는 32분(0.5칸) 단위
   let p=Math.max(-6,Math.min(14,Math.round((y-m.top)/(m.sp/2))));if(MK.sf.inst==='drum')p=MK.rim?3:MK.hh?-1:sfDrumAt(p).p;   // 림샷은 스네어 자리, 오픈·클로즈는 하이햇 자리
   return {m,mi:m.i,t,p};
 }
 const mkPush=()=>{MK.hist.push(JSON.stringify(MK.sf));if(MK.hist.length>100)MK.hist.shift();};
-const mkDur=()=>MK.dot&&MK.d>=2&&MK.d<=8?MK.d*1.5:MK.d;
+const mkDur=fine=>MK.dot&&MK.d>=(fine?1:2)&&MK.d<=8?MK.d*1.5:MK.d;   // 넓힌 마디는 점16분(1.5칸)도
 function mkAudition(n){ensureAudio();if(!ac)return;const out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);playNote(MK.sf.inst,n,ac.currentTime+.01,.35,out,false);if(MK.sf.inst==='drum')kitFlash(drumKey(n));}
 function mkPlace(h){
-  const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,d=mkDur(),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
+  const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,fine=sfFine(ms),d=mkDur(fine),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
+  if(!MK.erase&&!fine&&d%1){MK.sel=h.mi;mkTools();mkOverlay();toast('32분음표는 넓힌 마디에만 넣을 수 있어요 — 이 마디를 고른 채 ↔ 마디 넓게를 누르세요',3200);return;}
   MK.sel=h.mi;mkPush();
   if(MK.erase){
     const c=ms.notes.filter(n=>h.t>=n.t&&h.t<n.t+n.d);
@@ -3291,7 +3302,7 @@ function mkPlayToggle(){
   MK.playing={out,raf:0};$('#mkPlay').textContent='■ 멈추기';
   const step=()=>{if(!MK.playing)return;const el=(ac.currentTime-t0)/slotDur,j=Math.floor(el/slots);
     if(j>=order.length){mkStopPlay();return;}
-    if(el>=0){const mi=order[j],t=Math.floor(el-j*slots);if(MK.playing.cur?.mi!==mi||MK.playing.cur?.t!==t){MK.playing.cur={mi,t};
+    if(el>=0){const mi=order[j],t=Math.floor((el-j*slots)*2)/2;/* 32분(0.5칸) 단위로 불빛 */if(MK.playing.cur?.mi!==mi||MK.playing.cur?.t!==t){MK.playing.cur={mi,t};
       if(sf.inst==='drum')for(const n of sf.measures[mi].notes||[])if(n.t===t&&n.p!=null)kitFlash(drumKey(n));mkOverlay();}}
     MK.playing.raf=requestAnimationFrame(step);};
   step();
@@ -3321,7 +3332,8 @@ $('#mkDel').addEventListener('click',()=>{const ms=MK.sf.measures;if(ms.length<=
   if(ms[ms.length-1].notes.length&&!confirmTwice('mkdel','마지막 마디에 음표가 있어요. 한 번 더 누르면 지워요'))return;
   mkPush();ms.pop();MK.sel=Math.min(MK.sel,ms.length-1);mkRender();mkTools();});
 // 📷 사진에서 가져오기: 드럼 악보 사진·PDF → 그림 인식(analyzeImage) → photoToSF → 편집기에 넣기 (비어 있으면 바꾸고, 아니면 뒤에 붙임)
-async function mkImport(list){
+// one: '📷 이 마디만 사진으로' — 고른 마디 하나에만 넣음 (넓힌 마디면 32분까지 읽음), 넣은 뒤 다음 마디를 고름
+async function mkImport(list,one){
   const files=[...list].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||f.type.startsWith('image/'));
   if(!files.length){toast('사진이나 PDF 파일을 골라 주세요');return;}
   mkStopPlay();
@@ -3329,11 +3341,21 @@ async function mkImport(list){
   try{
     files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
     const cvs=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))await loadPdf(f,cvs);else cvs.push(await loadImage(f));}
-    const slots=MK.sf.beats*4,got=[];
+    const slots=MK.sf.beats*4,got=[],tgt=one?MK.sf.measures[MK.sel]:null,res=tgt&&sfFine(tgt)?2:1;
     for(let i=0;i<cvs.length;i++){busy.textContent=`사진에서 음표 읽는 중… (${i+1}/${cvs.length})`;await new Promise(r=>setTimeout(r,0));
-      const c=cvs[i],sys=analyzeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).systems;
-      got.push(...photoToSF(sys,slots));}
+      const c=cvs[i],sys=analyzeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height,one?{drum:true}:undefined).systems;
+      got.push(...photoToSF(sys,slots,res));}
     if(!got.length){toast('드럼 줄을 찾지 못했어요. 오선이 반듯하고 또렷하게 나온 드럼 악보 사진으로 다시 해 주세요',4500);return;}
+    if(one){
+      const src=got.find(m=>m.notes.some(n=>n.p!=null));
+      if(!src){toast('사진에서 음표를 찾지 못했어요. 그 마디의 오선 다섯 줄이 다 나오게 잘라 주세요',4000);return;}
+      mkPush();const mi=MK.sel;tgt.notes=src.notes;MK.sf.inst='drum';
+      if(MK.sel<MK.sf.measures.length-1)MK.sel++;
+      mkSync();mkRender();mkTools();
+      const nn=src.notes.filter(n=>n.p!=null).length;
+      toast(`${mi+1}마디에 음표 ${nn}개를 넣었어요${got.length>1?` (사진에 ${got.length}마디가 있어 음표가 있는 첫 마디만)`:''}${MK.sel>mi?` · 다음은 ${MK.sel+1}마디예요`:''}. ↶로 되돌리기`,5000);
+      return;
+    }
     mkPush();
     const ms=MK.sf.measures,empty=ms.every(m=>!(m.notes||[]).length&&!m.rs&&!m.re);
     if(empty){MK.sf.measures=got;MK.sel=0;}else{MK.sel=ms.length;ms.push(...got);}
@@ -3342,14 +3364,16 @@ async function mkImport(list){
     const nn=got.reduce((s,m)=>s+m.notes.filter(n=>n.p!=null).length,0);
     toast(`${got.length}마디 · 음표 ${nn}개를 읽었어요${empty?'':' (뒤에 붙였어요)'}. 틀린 곳은 눌러서 고쳐 주세요 · ↶로 되돌리기`,5000);
   }catch(e){console.error(e);toast('사진을 읽지 못했어요: '+(e.message||e),4000);}
-  finally{busy.classList.remove('show');$('#mkPhoto').value='';}
+  finally{busy.classList.remove('show');$('#mkPhoto').value='';$('#mkPhoto1').value='';}
 }
 $('#mkPhoto').addEventListener('change',e=>mkImport(e.target.files));
+$('#mkPhoto1').addEventListener('change',e=>mkImport(e.target.files,true));
 // 고른 마디 폭: 1 → 1.5 → 2 → 3 → 4배(한 줄 전체)
 const MK_W=[1,1.5,2,3,4];
 function mkWidth(dir){const m=MK.sf.measures[MK.sel];if(!m)return;const cur=+m.w||1;
   const nx=dir>0?MK_W.find(v=>v>cur+1e-6):[...MK_W].reverse().find(v=>v<cur-1e-6);
   if(nx==null){toast(dir>0?'이미 한 줄 전체 폭이에요':'이미 기본 폭이에요',1400);return;}
+  if(nx<1.5&&(m.notes||[]).some(n=>n.t%1||n.d%1)){toast('이 마디에 32분 길이 음표·쉼표가 있어서 더 좁힐 수 없어요 (지우고 좁혀 주세요)',3000);return;}
   mkPush();if(nx===1)delete m.w;else m.w=nx;mkRender();mkTools();
   toast(`${MK.sel+1}마디 폭: ${nx===4?'한 줄 전체':nx===1?'기본':nx+'배'}`,1400);}
 $('#mkWide').addEventListener('click',()=>mkWidth(1));
