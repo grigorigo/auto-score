@@ -555,6 +555,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     </form>
     <div class="abody hide" id="authMe"><p style="margin:0"><b id="meId"></b> 아이디로 로그인했어요.</p>
       <div id="meGrade" class="gradebox"></div>
+      <div id="nickBox" class="hide" style="display:flex;flex-direction:column;gap:8px"><label>표시 이름 (관리자 — 헤더·회원 목록·채팅·공유 폴더에 아이디 대신 보여요. 비우면 아이디)<input id="nickIn" maxlength="20" autocomplete="off"></label><button class="btn" id="nickBtn">이름 바꾸기</button>
+        <p class="anote" style="margin:0">로그인은 <b>dmscksdl213</b> 또는 <b>auto-score</b> 아이디(각자 비밀번호) 둘 다 이 관리자 계정으로 들어와요.</p></div>
       <div id="pwChange" class="hide" style="display:flex;flex-direction:column;gap:8px"><label>새 비밀번호 (6자 이상)<input id="newPw" type="password" autocomplete="new-password"></label><button class="btn" id="pwChangeBtn">비밀번호 바꾸기</button></div>
       <button class="btn" id="logoutBtn">로그아웃</button></div>
   </div>
@@ -2273,6 +2275,14 @@ const ID_RE=/^[a-z0-9_.-]{3,20}$/;
 // 주의: 저장소마다 처음 이 아이디로 가입한 사람이 관리자가 되므로, 새 저장소(게시본 등)에선 먼저 가입해 둘 것.
 // 브라우저 저장 모드에서는 그 브라우저 안의 회원만 관리된다.
 const ADMIN_ID='dmscksdl213';
+// 관리자 둘째 로그인 아이디: 이 아이디(자기 비밀번호)로 로그인해도 관리자 계정 하나(ADMIN_ID)로 들어간다.
+// 회원 서버는 SQL의 me()·is_admin()이 같은 규칙으로 판단 (server/supabase-setup.sql)
+const ADMIN_ALIASES=['auto-score'];
+const isAliasId=id=>ADMIN_ALIASES.includes(id);
+const canonId=id=>id&&isAliasId(id)?ADMIN_ID:id;
+// 관리자 표시 이름 (accounts/관리자 문서의 nick) — 헤더·회원 관리·채팅·공유 폴더에서 아이디 대신 보임
+const Nick={v:''};
+const shownName=id=>id===ADMIN_ID&&Nick.v?Nick.v:id;
 const CONTACT='dmscksdl213@gmail.com';
 const BAN_MSG=`이용이 영구정지된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
 const DEL_MSG=`삭제된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
@@ -2295,7 +2305,7 @@ const GRADES=[
 const gradeOf=k=>GRADES.find(g=>g.k===k)||GRADES[0];
 const gradeRank=k=>GRADES.indexOf(gradeOf(k));
 const earnedGrade=n=>[...GRADES].reverse().find(g=>g.up!=null&&n>=g.up)||GRADES[0];
-const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts'))Gr.map.set(a.id,a.grade||'new');}catch(e){}}};
+const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts')){Gr.map.set(a.id,a.grade||'new');if(a.id===ADMIN_ID)Nick.v=(a.nick||'').trim();}}catch(e){}}};
 // 직접 만든 악보(✏️)를 공유 폴더에 올린 개수 — 삭제된 것 빼고, 같은 제목은 한 번만
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
 // 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
@@ -2374,12 +2384,15 @@ async function signup(id,pw){
   id=id.trim().toLowerCase();
   if(!ID_RE.test(id))throw new Error('아이디는 영문 소문자·숫자·_ . - 로 3~20자예요');
   await Store.ready;
+  // 관리자 둘째 아이디는 회원 서버에서만 (서버가 가입 여부를 확인) — 브라우저 저장·게시본에선 남이 먼저 가입해 관리자가 될 수 있어 막음
+  if(isAliasId(id)&&Store.kind!=='supabase')throw new Error('쓸 수 없는 아이디예요. 다른 아이디를 써 주세요');
   if(Store.kind==='supabase'){
     // 회원 서버: 비밀번호는 서버(Supabase)가 안전하게 보관하고, 여기엔 아이디·가입일만 남긴다
     if(pw.length<6)throw new Error('비밀번호는 6자 이상이에요');
     const {data,error}=await Store.sb.auth.signUp({email:idEmail(id),password:pw});
     if(error){if(/already|registered|exists/i.test(error.message))throw new Error('이미 있는 아이디예요. 다른 아이디를 써 주세요');throw sbErr(error);}
     if(!data.session)throw new Error('가입은 됐는데 로그인이 안 됐어요. 서버 설정에서 "Confirm email"을 꺼 주세요 (서버-설정.md 3번)');
+    if(isAliasId(id))return canonId(id);   // 관리자 둘째 아이디: 계정 문서는 관리자 것 하나
     await Doc.set('accounts/'+id,{id,createdAt:Date.now()});
     return id;
   }
@@ -2397,16 +2410,17 @@ async function login(id,pw){
     if(!ID_RE.test(id))throw new Error('아이디 또는 비밀번호가 맞지 않아요');
     const {error}=await Store.sb.auth.signInWithPassword({email:idEmail(id),password:pw});
     if(error){if(/invalid|credentials/i.test(error.message))throw new Error('아이디 또는 비밀번호가 맞지 않아요');throw sbErr(error);}
-    let acc=await Doc.get('accounts/'+id).catch(()=>null);
-    if(!acc){await Doc.set('accounts/'+id,{id,createdAt:Date.now()}).catch(()=>{});acc={id};} // 가입 직후 계정 문서가 빠졌던 경우
+    const uid=canonId(id);   // auto-score로 로그인해도 관리자 계정 하나로
+    let acc=await Doc.get('accounts/'+uid).catch(()=>null);
+    if(!acc){await Doc.set('accounts/'+uid,{id:uid,createdAt:Date.now()}).catch(()=>{});acc={id:uid};} // 가입 직후 계정 문서가 빠졌던 경우
     if(accBlock(acc)){await Store.sb.auth.signOut();throw new Error(accBlock(acc));}
-    return id;
+    return uid;
   }
   const acc=ID_RE.test(id)?await Doc.get('accounts/'+id):null;
   if(!acc&&Store.kind==='local')throw new Error('이 브라우저에는 그 아이디가 없어요. claude.ai에서 만든 아이디는 claude.ai 게시본 링크(claude.ai에 로그인한 상태)에서만 로그인돼요');
   if(!acc||await hashPw(pw,acc.salt)!==acc.hash)throw new Error('아이디 또는 비밀번호가 맞지 않아요');
   if(accBlock(acc))throw new Error(accBlock(acc));
-  return id;
+  return canonId(id);
 }
 // opt.keepAdmin: 계정 전환(관리자 유지) · opt.write=false: localStorage 안 건드림 · opt.skipImport: 예전 악보 옮기기 생략
 async function setLoggedIn(id,opt={}){
@@ -2416,13 +2430,29 @@ async function setLoggedIn(id,opt={}){
   if(!opt.keepAdmin)Auth.admin=null;
   if(opt.write!==false){try{id?localStorage.setItem('scoreflip-user',id):localStorage.removeItem('scoreflip-user');}catch(e){}}
   Auth.acc=null;
-  if(id){try{Auth.acc=await Doc.get('accounts/'+id);Auth.canViewAll=!!Auth.acc?.canViewAll;}catch(e){}await Gr.load();}
+  if(id){try{Auth.acc=await Doc.get('accounts/'+id);Auth.canViewAll=!!Auth.acc?.canViewAll;}catch(e){}await Gr.load();if(id===ADMIN_ID&&!opt.keepAdmin)mergeAliasScores();}
   Cur.id=null;Cur.dirty=false;updateAcct();updateSaveBtn();
   if(id){releaseGate();if(!$('#auth').classList.contains('hide')&&!$('#authForm').classList.contains('hide'))$('#auth').classList.add('hide');}
   else if(!opt.keepAdmin){if(S.pages.length)goHome();requireLogin();} // 로그아웃하면 다시 로그인 화면
   if(id&&!opt.skipImport)await importOld();
   renderSaved();
   if(id)claimGrade(); // 전에 올려 둔 악보로 승급할 게 있으면
+}
+// 관리자 둘째 아이디(auto-score)에 따로 저장돼 있던 악보를 관리자 계정으로 한 번 옮김 (복사가 된 것만 원래 자리에서 지움)
+async function mergeAliasScores(){
+  if(!isAdmin()||Auth.admin)return;
+  for(const al of ADMIN_ALIASES){
+    const key='scoreflip-alias-moved:'+al;try{if(localStorage.getItem(key))continue;}catch(e){}
+    try{
+      const list=await Doc.list(`accounts/${al}/scores`);let n=0;
+      for(const {id,...data} of list){
+        let to=`accounts/${ADMIN_ID}/scores/${id}`;if(await Doc.get(to).catch(()=>null))to+='-'+al;
+        await Doc.set(to,data);await Doc.del(`accounts/${al}/scores/${id}`);n++;
+      }
+      try{localStorage.setItem(key,'1');}catch(e){}
+      if(n){toast(`${al} 아이디에 저장돼 있던 악보 ${n}개를 관리자 계정으로 옮겼어요`,4000);renderSaved();}
+    }catch(e){console.warn('관리자 둘째 아이디 악보 옮기기 실패',e);}
+  }
 }
 // 관리자 → 회원 계정으로 전환 (그 회원처럼 보고 저장·채팅). localStorage는 그대로 둬서 새로고침하면 관리자로 돌아온다
 async function switchToUser(id){
@@ -2632,7 +2662,8 @@ function openAuth(m,after){
   Auth.after=after||null;$('#auth').classList.remove('hide');
   $('#authForm').classList.toggle('hide',!!Auth.id);$('#authMe').classList.toggle('hide',!Auth.id);
   $('#auth .sheet').classList.toggle('wide',!!Auth.id);
-  if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=Auth.id;
+  if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=shownName(Auth.id)!==Auth.id?`${shownName(Auth.id)} (${Auth.id})`:Auth.id;
+    $('#nickBox').classList.toggle('hide',!isAdmin()||!!Auth.admin);$('#nickIn').value=Nick.v;$('#nickIn').placeholder=ADMIN_ID;
     $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';
     // 내 등급 + 등급표
     renderMeGrade(null);
@@ -2646,6 +2677,13 @@ function openAuth(m,after){
     ?'☁ <b>claude.ai 저장소</b>에 저장돼요. 다른 기기에서도 이 게시본 링크로 열면 같은 아이디로 로그인돼요.'
     :'⚠ 지금은 <b>이 브라우저에만</b> 저장돼요 (파일로 열었거나 claude.ai에 로그인하지 않음). claude.ai에서 만든 아이디는 여기서 안 되니, claude.ai 게시본 링크를 claude.ai에 로그인한 상태로 열어 주세요.';});
 }
+$('#nickBtn').addEventListener('click',async()=>{
+  if(!isAdmin()||Auth.admin)return;const v=$('#nickIn').value.replace(/\s+/g,' ').trim().slice(0,20);
+  try{await Doc.update('accounts/'+ADMIN_ID,{nick:v});Nick.v=v;updateAcct();
+    $('#meId').textContent=v?`${v} (${ADMIN_ID})`:ADMIN_ID;if(!$('#empty').classList.contains('hide'))renderSaved();
+    toast(v?`표시 이름을 ‘${v}’(으)로 바꿨어요`:'표시 이름을 지웠어요. 이제 아이디로 보여요',2400);}
+  catch(e){toast('이름을 바꾸지 못했어요: '+(e.message||e),3000);}
+});
 function closeAuth(){if($('#auth').classList.contains('gate')&&!Auth.id)return;$('#auth').classList.add('hide');Auth.after=null;}
 // 무조건 로그인: 로그인 안 했으면 화면 전체를 로그인 창으로 덮는다 (닫기 없음)
 function requireLogin(){
@@ -2663,7 +2701,7 @@ async function submitAuth(e){
   try{
     const uid=authMode==='login'?await login(id,pw):await signup(id,pw);
     const after=Auth.after;$('#auth').classList.add('hide');Auth.after=null;
-    await setLoggedIn(uid);toast(authMode==='login'?`${uid} 님, 반가워요!`:`가입 완료! ${uid} 아이디로 로그인했어요`,2400);
+    await setLoggedIn(uid);toast(authMode==='login'?`${shownName(uid)} 님, 반가워요!`:`가입 완료! ${shownName(uid)} 아이디로 로그인했어요`,2400);
     if(after)after();
   }catch(err){msg.textContent=err.message||String(err.code||err);}
   authBusy=false;$('#aGo').disabled=false;
@@ -2679,7 +2717,7 @@ async function openAdmin(){
     ?(Store.kind==='supabase'?'회원 서버에 가입한 모든 회원이에요.':Store.kind==='artifact'?'claude.ai 게시본에 가입한 모든 회원이에요.':'⚠ 브라우저 저장 모드라 이 브라우저에서 가입한 회원만 보여요.')+' 열람 권한을 주면 그 회원도 다른 사람 악보를 볼 수 있어요. 영구정지하면 로그인·저장을 못 해요.'
     :'관리자가 열람 권한을 줘서 다른 회원의 악보를 볼 수 있어요. 보기만 되고, 💾 저장하면 내 악보로 복사돼요.';
   const L=$('#admList');L.innerHTML='<div class="lempty">불러오는 중…</div>';
-  let accs;try{accs=(await Doc.list('accounts')).sort((a,b)=>(a.id===ADMIN_ID?-1:b.id===ADMIN_ID?1:(b.createdAt||0)-(a.createdAt||0)));}
+  let accs;try{accs=(await Doc.list('accounts')).filter(a=>!isAliasId(a.id)).sort((a,b)=>(a.id===ADMIN_ID?-1:b.id===ADMIN_ID?1:(b.createdAt||0)-(a.createdAt||0)));}
   catch(e){L.innerHTML='<div class="lempty">회원 목록을 불러오지 못했어요</div>';return;}
   const gone=accs.filter(a=>a.deleted).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0));
   accs=accs.filter(a=>!a.deleted);
@@ -2773,7 +2811,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" aria-label="인증된 관리자"><title>관리자</title><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.6 12.3l3 3 5.8-6.2"/></svg>';
 // 이름 + 관리자 파란 딱지 + 회원 등급 딱지 (일반 1은 딱지 없음)
 const gradeBadge=id=>{const g=gradeOf(id===ADMIN_ID?'vip':Gr.map.get(id)); /* 관리자는 항상 VIP 딱지 */return !g.badge?'':`<span class="gbadge" style="--gc:${g.color}">${esc(g.badge)}</span>`;};
-const whoHTML=id=>`<span class="who">${esc(id)}${id===ADMIN_ID?VBADGE:''}${gradeBadge(id)}</span>`;
+const whoHTML=id=>`<span class="who"${shownName(id)!==id?` title="아이디: ${esc(id)}"`:''}>${esc(shownName(id))}${id===ADMIN_ID?VBADGE:''}${gradeBadge(id)}</span>`;
 
 // ---------- 공유 폴더 · 삭제 폴더 ----------
 // shared/<id> = {name, files(복사본), state, owner, createdAt, deleted, deletedAt, deletedBy}
@@ -2843,8 +2881,8 @@ async function openChat(){
   $('#chat').classList.remove('hide');
   $('#chatNote').textContent=isAdmin()?'🛡 관리자: 모든 대화를 실시간으로 보고 지울 수 있어요':'관리자는 모든 메시지를 볼 수 있어요 · 나쁜 메시지는 🚨 신고';
   // 1:1 대화 상대 목록
-  const accs=(await Doc.list('accounts')).filter(a=>!a.deleted&&!a.banned&&a.id!==Auth.id).sort((a,b)=>a.id.localeCompare(b.id));
-  $('#dmTo').innerHTML=accs.length?accs.map(a=>`<option value="${esc(a.id)}">${esc(a.id)}${a.id===ADMIN_ID?' ✔':''}</option>`).join(''):'<option value="">(다른 회원이 없어요)</option>';
+  const accs=(await Doc.list('accounts')).filter(a=>!a.deleted&&!a.banned&&a.id!==Auth.id&&!isAliasId(a.id)).sort((a,b)=>a.id.localeCompare(b.id));
+  $('#dmTo').innerHTML=accs.length?accs.map(a=>`<option value="${esc(a.id)}">${esc(shownName(a.id))}${a.id===ADMIN_ID?' ✔':''}</option>`).join(''):'<option value="">(다른 회원이 없어요)</option>';
   if(Chat.unThreads)Chat.unThreads();
   Chat.unThreads=Doc.watch('dms',list=>{Chat.threads=list;renderRooms();});
   if(!Chat.room)selectRoom(PUBLIC);else selectRoom(Chat.room);
@@ -3571,12 +3609,12 @@ window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요
   if(Store.kind==='supabase'){
     // 회원 서버: 서버 로그인 상태(이 기기에 남아 있는 세션)가 기준
     let sess=null;try{sess=(await Store.sb.auth.getSession()).data.session;}catch(e){}
-    id=sess?.user?.email?.split('@')[0]||null;
+    id=canonId(sess?.user?.email?.split('@')[0]||null);   // auto-score로 로그인한 세션도 관리자 계정
     if(id&&!navigator.onLine){Auth.id=id;updateAcct();renderSaved();return;} // 오프라인이면 확인 없이 이어서
     const acc=id?await Doc.get('accounts/'+id).catch(()=>({id})):null;
     if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
     else if(id){try{await Store.sb.auth.signOut();}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-    if(Auth.id){await Gr.load();updateAcct();claimGrade();}
+    if(Auth.id){await Gr.load();updateAcct();claimGrade();mergeAliasScores();}
     renderSaved();if(!Auth.id)requireLogin();return;
   }
   const acc=id&&ID_RE.test(id)?await Doc.get('accounts/'+id).catch(()=>null):null;
