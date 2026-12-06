@@ -272,7 +272,12 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .room.sec{cursor:default;color:var(--muted);font-size:11px;padding:10px 9px 3px}
 .room.sec:hover{background:none}
 .newdm{border-top:1px solid var(--line);padding:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-.newdm select{flex:1;min-width:0}
+.newdm select,.newdm input{flex:1;min-width:0}
+.newdm input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:inherit}
+#openLbl{flex-basis:100%}
+.newdm+.newdm{border-top:none;padding-top:0}
+.room .rown{font-size:11px;color:var(--muted);flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.ctitle .btn{margin-left:8px;font-size:12px;padding:3px 9px;font-weight:400}
 .cmain{flex:1;display:flex;flex-direction:column;min-width:0}
 .ctitle{padding:9px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
 #msgList{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
@@ -522,6 +527,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <div class="crooms">
         <div id="roomList"></div>
         <div class="newdm"><span class="lbl">새 1:1 대화</span><select id="dmTo"></select><button class="btn" id="dmStart">시작</button></div>
+        <div class="newdm"><span class="lbl" id="openLbl">오픈 채팅방 만들기 (한 사람당 2개)</span><input id="openName" maxlength="30" placeholder="방 이름 (예: 드럼 연습 모임)" autocomplete="off"><button class="btn" id="openMake">만들기</button></div>
       </div>
       <div class="cmain">
         <div class="ctitle" id="roomTitle"></div>
@@ -2864,7 +2870,7 @@ const gradeBadge=id=>{const g=gradeOf(id===ADMIN_ID?'vip':Gr.map.get(id)); /* �
 // 관리자는 아이디를 절대 안 붙임. 다른 회원은 표시 이름이 있으면 눌러서(마우스를 올려서) 아이디를 볼 수 있음
 const whoHTML=id=>{id=canonId(id);const nm=shownName(id),adm=id===ADMIN_ID,peek=!adm&&nm!==id;
   return `<span class="who${peek?' peek':''}"${peek?` data-uid="${esc(id)}" title="아이디: ${esc(id)} (누르면 보기)"`:''}>${esc(nm)}${adm?VBADGE:''}${gradeBadge(id)}</span>`;};
-document.addEventListener('click',e=>{const w=e.target.closest?.('.who.peek[data-uid]');if(!w||e.target.closest('button,a,select'))return;
+document.addEventListener('click',e=>{const w=e.target.closest?.('.who.peek[data-uid]');if(!w||e.target.closest('button,a,select,.room'))return;
   e.stopPropagation();toast(`${w.textContent.trim()} 님의 아이디: ${w.dataset.uid}`,2600);},true);
 
 // ---------- 공유 폴더 · 삭제 폴더 ----------
@@ -2922,8 +2928,14 @@ async function renderShared(){
 // dms/<a~b>               = {users:[a,b], last, lastAt}              1:1 대화방 (a~b는 아이디를 정렬해 ~로 이음 — 아이디엔 ~가 없다)
 // dms/<a~b>/msgs/<id>     = 메시지
 // reports/<id>            = {room, roomTitle, msgId, text, author, by, at, done}  신고 → 관리자에게 실시간 알림
-const Chat={room:null,unRoom:null,unThreads:null,unReports:null,threads:[],reports:[],seenRep:null,msgs:[]};
+// open/<id>               = {title, owner, createdAt, deleted?, deletedAt?}  오픈 채팅방 (로그인한 누구나 들어가서 대화)
+// open/<id>/msgs/<id>     = 메시지. 방은 한 사람당 OPEN_MAX개(관리자는 제한 없음) — 서버 규칙 open_count()도 같은 숫자
+//   방장이 지우면 deleted 표시(서버가 메시지를 안 보여 줌) → 관리자 화면이 메시지·첨부까지 정리(sweepTombs)
+const Chat={room:null,unRoom:null,unThreads:null,unOpens:null,unReports:null,threads:[],opens:[],reports:[],seenRep:null,msgs:[]};
 const PUBLIC={key:'public',col:'chat/public/msgs',title:'📢 전체 채팅방'};
+const OPEN_MAX=2;
+const openRoom=r=>({key:'open:'+r.id,oid:r.id,col:`open/${r.id}/msgs`,title:r.title||'오픈 채팅방',owner:r.owner});
+const liveOpens=()=>Chat.opens.filter(r=>!r.deleted&&r.title);
 const dmRoom=tid=>{const [a,b]=tid.split('~');return {key:'dm:'+tid,tid,col:`dms/${tid}/msgs`,users:[a,b],
   title:isAdmin()&&a!==Auth.id&&b!==Auth.id?`${a} ↔ ${b}`:(a===Auth.id?b:a)};};
 const tm=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;};
@@ -2940,9 +2952,45 @@ async function openChat(){
   $('#dmTo').innerHTML=accs.length?accs.map(a=>`<option value="${esc(a.id)}">${esc(shownName(a.id))}${a.id===ADMIN_ID?' ✔':shownName(a.id)!==a.id?' ('+esc(a.id)+')':''}</option>`).join(''):'<option value="">(다른 회원이 없어요)</option>';
   if(Chat.unThreads)Chat.unThreads();
   Chat.unThreads=Doc.watch('dms',list=>{Chat.threads=list;renderRooms();});
+  if(Chat.unOpens)Chat.unOpens();
+  Chat.unOpens=Doc.watch('open',list=>{Chat.opens=list;
+    // 보고 있던 오픈 채팅방이 지워졌으면 전체 채팅방으로
+    if(Chat.room?.oid&&!liveOpens().some(r=>r.id===Chat.room.oid)){toast('오픈 채팅방이 삭제됐어요',2200);selectRoom(PUBLIC);return;}
+    renderRooms();});
+  $('#openLbl').textContent=isAdmin()?'오픈 채팅방 만들기 (관리자는 제한 없음)':`오픈 채팅방 만들기 (한 사람당 ${OPEN_MAX}개)`;
   if(!Chat.room)selectRoom(PUBLIC);else selectRoom(Chat.room);
 }
-function closeChat(){$('#chat').classList.add('hide');if(Chat.unRoom){Chat.unRoom();Chat.unRoom=null;}if(Chat.unThreads){Chat.unThreads();Chat.unThreads=null;}}
+function closeChat(){$('#chat').classList.add('hide');if(Chat.unRoom){Chat.unRoom();Chat.unRoom=null;}if(Chat.unThreads){Chat.unThreads();Chat.unThreads=null;}if(Chat.unOpens){Chat.unOpens();Chat.unOpens=null;}}
+// 오픈 채팅방 만들기: 한 사람당 OPEN_MAX개 (지운 방은 안 셈). 서버도 같은 개수로 막음
+async function makeOpen(){
+  if(!Auth.id)return;const title=String($('#openName').value||'').replace(/\s+/g,' ').trim().slice(0,30);
+  if(!title){toast('방 이름을 적어 주세요',1800);$('#openName').focus();return;}
+  const acc=await Doc.get('accounts/'+Auth.id),blk=acc?accBlock(acc):'계정을 찾을 수 없어요';if(blk){toast(blk,5000);return;}
+  let all=[];try{all=await Doc.list('open');}catch(e){}
+  const mine=all.filter(r=>r.owner===Auth.id&&!r.deleted);
+  if(!isAdmin()&&mine.length>=OPEN_MAX){toast(`오픈 채팅방은 한 사람당 ${OPEN_MAX}개까지 만들 수 있어요. 내 방(${mine.map(r=>'‘'+r.title+'’').join(', ')}) 중 하나를 지운 뒤 만들어 주세요`,4500);return;}
+  if(all.some(r=>!r.deleted&&(r.title||'').toLowerCase()===title.toLowerCase())){toast('같은 이름의 오픈 채팅방이 이미 있어요',2400);return;}
+  const id=newId(),r={title,owner:Auth.id,createdAt:Date.now()};
+  try{await Doc.set('open/'+id,r);}
+  catch(e){toast(/권한/.test(e.message||'')?`오픈 채팅방을 만들 수 없어요 (한 사람당 ${OPEN_MAX}개까지)`:'만들지 못했어요: '+(e.message||e),3500);return;}
+  $('#openName').value='';Chat.opens=[...Chat.opens.filter(x=>x.id!==id),{id,...r}];
+  selectRoom(openRoom({id,...r}));toast(`🌐 ‘${title}’ 오픈 채팅방을 만들었어요. 로그인한 누구나 들어올 수 있어요`,2600);
+}
+// 오픈 채팅방 지우기: 방장은 삭제 표시(바로 안 보임), 관리자는 메시지·첨부까지 바로 정리
+async function delOpen(room){
+  if(!(isAdmin()||room.owner===Auth.id))return;
+  if(!confirmTwice('odel:'+room.oid,'한 번 더 누르면 이 오픈 채팅방을 지워요 (메시지도 모두 사라져요)'))return;
+  try{
+    if(isAdmin())await purgeOpen(room.oid);
+    else if(Store.kind==='supabase'){const {error}=await Store.sb.rpc('close_open',{oid:room.oid});if(error)throw error;} // 방 문서는 서버 함수로만 지움 표시
+    else await Doc.update('open/'+room.oid,{deleted:true,deletedAt:Date.now()});
+    Chat.opens=Chat.opens.filter(x=>x.id!==room.oid);selectRoom(PUBLIC);toast('오픈 채팅방을 지웠어요',1800);
+  }catch(e){toast('지우지 못했어요: '+(e.message||e),3000);}
+}
+async function purgeOpen(id){
+  for(const m of await Doc.list(`open/${id}/msgs`)){if(m.att?.ref)try{await Files.del(m.att.ref);}catch(e){}await Doc.del(`open/${id}/msgs/${m.id}`);}
+  await Doc.del('open/'+id);
+}
 function renderRooms(){
   const L=$('#roomList');L.innerHTML='';
   const add=(room,label,extra)=>{const d=document.createElement('div');d.className='room'+(Chat.room?.key===room.key?' on':'');
@@ -2953,6 +3001,9 @@ function renderRooms(){
   const mine=Chat.threads.filter(t=>t.users?.includes(Auth.id)).sort((a,b)=>(b.lastAt||0)-(a.lastAt||0));
   sec('1:1 대화');if(!mine.length){const d=document.createElement('div');d.className='room sec';d.textContent='아래에서 상대를 골라 시작하세요';L.append(d);}
   for(const t of mine){const r=dmRoom(t.id),other=t.users.find(u=>u!==Auth.id)||Auth.id;add(r,'💬 '+whoHTML(other));}
+  const opens=liveOpens().sort((a,b)=>(b.owner===Auth.id)-(a.owner===Auth.id)||(b.createdAt||0)-(a.createdAt||0));
+  sec(`오픈 채팅방 (${opens.length})`);if(!opens.length){const d=document.createElement('div');d.className='room sec';d.textContent='아래에서 방을 만들어 보세요';L.append(d);}
+  for(const o of opens)add(openRoom(o),'🌐 '+esc(o.title),`<span class="rown">${o.owner===Auth.id?'내 방':esc(shownName(o.owner))}</span>`);
   if(isAdmin()){
     const others=Chat.threads.filter(t=>!t.users?.includes(Auth.id)).sort((a,b)=>(b.lastAt||0)-(a.lastAt||0));
     sec(`다른 회원들의 대화 (${others.length}) — 관리자 열람`);
@@ -2966,7 +3017,10 @@ function selectRoom(room){
   // 입력창: 신고함, 그리고 내가 끼지 않은 1:1 대화(관리자 열람)에서만 숨김. 전체 채팅방은 관리자 포함 모두 쓸 수 있다
   const canWrite=!isRep&&(!room.users||room.users.includes(Auth.id));
   $('#msgForm').classList.toggle('hide',!canWrite);
-  const T=$('#roomTitle');T.innerHTML=isRep?'🚨 신고함 — 신고된 메시지':room.key==='public'?'📢 전체 채팅방 — 모든 회원':'💬 '+(room.users.includes(Auth.id)?whoHTML(room.users.find(u=>u!==Auth.id)||Auth.id)+' 님과 1:1 대화':whoHTML(room.users[0])+' ↔ '+whoHTML(room.users[1])+' (관리자 열람 중)');
+  const T=$('#roomTitle');T.innerHTML=isRep?'🚨 신고함 — 신고된 메시지':room.key==='public'?'📢 전체 채팅방 — 모든 회원'
+    :room.oid?'🌐 '+esc(room.title)+' — 방장 '+whoHTML(room.owner)+(isAdmin()||room.owner===Auth.id?'<button class="btn danger" id="openDel">🗑 방 지우기</button>':'')
+    :'💬 '+(room.users.includes(Auth.id)?whoHTML(room.users.find(u=>u!==Auth.id)||Auth.id)+' 님과 1:1 대화':whoHTML(room.users[0])+' ↔ '+whoHTML(room.users[1])+' (관리자 열람 중)');
+  if(room.oid&&$('#openDel'))$('#openDel').onclick=()=>delOpen(room);
   const L=$('#msgList');L.innerHTML='<div class="lempty">불러오는 중…</div>';
   L.dataset.room='';msgNodes.forEach(n=>n.remove());msgNodes.clear(); // 방을 열 때마다 새로 그림 (보는 사람이 바뀌면 버튼도 달라짐)
   if(isRep){renderReports();return;}
@@ -3066,7 +3120,7 @@ async function startDm(){
 }
 async function reportMsg(room,m){
   if(!confirmTwice('rep:'+m.id,'한 번 더 누르면 관리자에게 신고돼요'))return;
-  await Doc.set('reports/'+newId(),{room:room.key,col:room.col,roomTitle:room.key==='public'?'전체 채팅방':(room.users||[]).join(' ↔ '),msgId:m.id,text:(m.text||'')+(m.att?` [첨부: ${m.att.name}]`:''),author:m.from,by:Auth.id,at:Date.now(),done:false});
+  await Doc.set('reports/'+newId(),{room:room.key,col:room.col,roomTitle:room.key==='public'?'전체 채팅방':room.oid?'오픈 채팅방 ‘'+room.title+'’':(room.users||[]).join(' ↔ '),msgId:m.id,text:(m.text||'')+(m.att?` [첨부: ${m.att.name}]`:''),author:m.from,by:Auth.id,at:Date.now(),done:false});
   toast('🚨 신고했어요. 관리자가 확인할 거예요',2400);
 }
 // 확인용 두 번 누르기 (같은 대상에 3초 안에 두 번)
@@ -3088,7 +3142,9 @@ const expiredTomb=m=>m.deleted&&Date.now()-(m.deletedAt||m.at||0)>DEL_TTL;
 async function sweepTombs(){
   if(!isAdmin())return;
   try{
-    const cols=['chat/public/msgs',...(await Doc.list('dms')).map(t=>`dms/${t.id}/msgs`)];
+    const opens=await Doc.list('open').catch(()=>[]);
+    for(const o of opens)if(o.deleted)await purgeOpen(o.id);   // 방장이 지운 오픈 채팅방: 메시지·첨부까지 정리
+    const cols=['chat/public/msgs',...(await Doc.list('dms')).map(t=>`dms/${t.id}/msgs`),...opens.filter(o=>!o.deleted).map(o=>`open/${o.id}/msgs`)];
     for(const col of cols)for(const m of await Doc.list(col))if(expiredTomb(m))await Doc.del(`${col}/${m.id}`);
   }catch(e){console.warn('지운 메시지 정리 실패',e);}
 }
@@ -3116,7 +3172,10 @@ function renderReports(){
     d.querySelector('.mh').innerHTML=`${state} · ${esc(tm(r.at))} · 신고한 사람 ${whoHTML(r.by)} · 쓴 사람 ${whoHTML(r.author)} · ${esc(r.roomTitle||'')}`;
     d.querySelector('.mt').textContent='"'+r.text+'"';
     const rb=d.querySelector('.rb'),b=(t,cls,fn)=>{const x=document.createElement('button');x.className='btn '+(cls||'');x.textContent=t;x.onclick=fn;rb.append(x);};
-    b('대화 보기','',()=>selectRoom(r.room==='public'?PUBLIC:dmRoom(r.room.slice(3))));
+    b('대화 보기','',async()=>{
+      if(!String(r.room).startsWith('open:'))return selectRoom(r.room==='public'?PUBLIC:dmRoom(r.room.slice(3)));
+      const id=r.room.slice(5),o=await Doc.get('open/'+id).catch(()=>null);
+      if(!o||o.deleted)return toast('이미 지워진 오픈 채팅방이에요',2000);selectRoom(openRoom({id,...o}));});
     if(!r.valid)b('✅ 인정 (경고 +1 · 메시지 삭제)','danger',async()=>{
       if(!confirmTwice('rok:'+r.id,`한 번 더 누르면 ${r.author} 님에게 경고 1회를 주고 메시지를 지워요`))return;
       try{await wipeMsg(r.col,r.msgId);}catch(e){}
@@ -3591,6 +3650,8 @@ $('#chat').addEventListener('click',e=>{if(e.target.id==='chat')closeChat();});
 $('#msgForm').addEventListener('submit',sendMsg);
 $('#attIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';sendAttachment(f);});
 $('#dmStart').addEventListener('click',startDm);
+$('#openMake').addEventListener('click',makeOpen);
+$('#openName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();makeOpen();}});
 $('#instSel').value=S.inst;
 $('#instSel').addEventListener('change',e=>{
   S.inst=e.target.value;save();pvKey='';
