@@ -2430,13 +2430,20 @@ async function setLoggedIn(id,opt={}){
   if(!opt.keepAdmin)Auth.admin=null;
   if(opt.write!==false){try{id?localStorage.setItem('scoreflip-user',id):localStorage.removeItem('scoreflip-user');}catch(e){}}
   Auth.acc=null;
-  if(id){try{Auth.acc=await Doc.get('accounts/'+id);Auth.canViewAll=!!Auth.acc?.canViewAll;}catch(e){}await Gr.load();if(id===ADMIN_ID&&!opt.keepAdmin)mergeAliasScores();}
+  if(id){try{Auth.acc=await Doc.get('accounts/'+id);Auth.canViewAll=!!Auth.acc?.canViewAll;}catch(e){}await Gr.load();if(id===ADMIN_ID&&!opt.keepAdmin){mergeAliasScores();checkAliasServer();}}
   Cur.id=null;Cur.dirty=false;updateAcct();updateSaveBtn();
   if(id){releaseGate();if(!$('#auth').classList.contains('hide')&&!$('#authForm').classList.contains('hide'))$('#auth').classList.add('hide');}
   else if(!opt.keepAdmin){if(S.pages.length)goHome();requireLogin();} // 로그아웃하면 다시 로그인 화면
   if(id&&!opt.skipImport)await importOld();
   renderSaved();
   if(id)claimGrade(); // 전에 올려 둔 악보로 승급할 게 있으면
+}
+// auto-score로 로그인했는데 회원 서버 SQL이 예전 것이면(서버가 관리자로 안 봄) 알려 줌
+const ALIAS_SQL_MSG='⚠ 회원 서버가 아직 auto-score를 관리자로 모르고 있어요. Supabase → SQL Editor에서 server/supabase-setup.sql을 통째로 다시 실행해 주세요 (그전엔 이름 바꾸기·회원 관리·저장이 막혀요)';
+async function aliasLogin(){try{const em=(await Store.sb.auth.getSession()).data.session?.user?.email||'';return isAliasId(em.split('@')[0]);}catch(e){return false;}}
+async function checkAliasServer(){
+  if(Store.kind!=='supabase'||!isAdmin()||Auth.admin||!await aliasLogin())return;
+  try{const {data,error}=await Store.sb.rpc('is_admin');if(!error&&data===false)toast(ALIAS_SQL_MSG,10000);}catch(e){}
 }
 // 관리자 둘째 아이디(auto-score)에 따로 저장돼 있던 악보를 관리자 계정으로 한 번 옮김 (복사가 된 것만 원래 자리에서 지움)
 async function mergeAliasScores(){
@@ -2682,7 +2689,7 @@ $('#nickBtn').addEventListener('click',async()=>{
   try{await Doc.update('accounts/'+ADMIN_ID,{nick:v});Nick.v=v;updateAcct();
     $('#meId').textContent=v?`${v} (${ADMIN_ID})`:ADMIN_ID;if(!$('#empty').classList.contains('hide'))renderSaved();
     toast(v?`표시 이름을 ‘${v}’(으)로 바꿨어요`:'표시 이름을 지웠어요. 이제 아이디로 보여요',2400);}
-  catch(e){toast('이름을 바꾸지 못했어요: '+(e.message||e),3000);}
+  catch(e){toast(/권한/.test(e.message||'')&&Store.kind==='supabase'&&await aliasLogin()?ALIAS_SQL_MSG:'이름을 바꾸지 못했어요: '+(e.message||e),e.message&&/권한/.test(e.message)?10000:3000);}
 });
 function closeAuth(){if($('#auth').classList.contains('gate')&&!Auth.id)return;$('#auth').classList.add('hide');Auth.after=null;}
 // 무조건 로그인: 로그인 안 했으면 화면 전체를 로그인 창으로 덮는다 (닫기 없음)
@@ -3614,7 +3621,7 @@ window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요
     const acc=id?await Doc.get('accounts/'+id).catch(()=>({id})):null;
     if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
     else if(id){try{await Store.sb.auth.signOut();}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-    if(Auth.id){await Gr.load();updateAcct();claimGrade();mergeAliasScores();}
+    if(Auth.id){await Gr.load();updateAcct();claimGrade();mergeAliasScores();checkAliasServer();}
     renderSaved();if(!Auth.id)requireLogin();return;
   }
   const acc=id&&ID_RE.test(id)?await Doc.get('accounts/'+id).catch(()=>null):null;
