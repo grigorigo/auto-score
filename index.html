@@ -82,6 +82,18 @@ body.dragging #empty .card{border-color:var(--accent);background:rgba(242,169,59
 #busy.show{display:flex}
 #countin{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:140px;font-weight:700;color:var(--accent);
   text-shadow:0 6px 40px rgba(0,0,0,.6);pointer-events:none;display:none;z-index:9}
+#kpop{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(320px,calc(100vw - 32px));display:flex;gap:10px;align-items:flex-start;
+  background:#2b2722;color:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer}
+#kpop.in{animation:kpopIn .25s ease-out}
+@keyframes kpopIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+#kpop .ki{width:38px;height:38px;border-radius:12px;background:#fee500;color:#3a1d1d;display:grid;place-items:center;font-size:20px;flex:none}
+#kpop .kx{flex:1;min-width:0}
+#kpop .kt{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kpop .kb{font-size:13px;color:#ddd;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+#kpop .kc{background:none;border:none;color:#aaa;cursor:pointer;font-size:13px;padding:0 2px}
+#notifBtn.on{border-color:var(--accent);color:var(--accent)}
+#pubNotifWrap{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+#pubNotifWrap.hide{display:none}
 #toast{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);background:#3b362f;color:#fff;padding:9px 16px;border-radius:10px;
   font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
@@ -475,6 +487,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 <div id="ytWrap" class="hide"><div class="ythead"><span>노래 영상</span><button id="ytSide" title="반대쪽으로 옮기기">⇆</button></div><div id="ytBox"></div></div>
 <div id="countin"></div>
 <div id="toast"></div>
+<div id="kpop" class="hide" role="status" title="눌러서 채팅방 열기"><div class="ki">💬</div><div class="kx"><div class="kt"></div><div class="kb"></div></div><button class="kc" type="button" title="닫기">✕</button></div>
 <div id="maker" class="hide">
   <div class="mkbar">
     <b>✏️ 악보 만들기</b>
@@ -522,7 +535,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 <div id="nextPv" class="hide"><div class="pv"><span id="pvL1">다음</span><canvas id="pv1"></canvas></div></div>
 <div id="chat" class="modal hide">
   <div class="sheet chatsheet">
-    <div class="mhead"><b>💬 채팅</b><span class="lbl" id="chatNote">관리자는 모든 메시지를 볼 수 있어요</span><button class="btn sq" id="chatClose" title="닫기">✕</button></div>
+    <div class="mhead"><b>💬 채팅</b><span class="lbl" id="chatNote">관리자는 모든 메시지를 볼 수 있어요</span><label id="pubNotifWrap" class="lbl hide" title="전체 채팅방은 메시지가 많아서 기본은 꺼져 있어요"><input type="checkbox" id="pubNotif"> 전체 채팅방 알림도</label><button class="btn hide" id="notifBtn">🔕 알림 켜기</button><button class="btn sq" id="chatClose" title="닫기">✕</button></div>
     <div class="cbody">
       <div class="crooms">
         <div id="roomList"></div>
@@ -2444,7 +2457,7 @@ async function login(id,pw){
 // opt.keepAdmin: 계정 전환(관리자 유지) · opt.write=false: localStorage 안 건드림 · opt.skipImport: 예전 악보 옮기기 생략
 async function setLoggedIn(id,opt={}){
   // 회원 서버: 진짜 로그아웃 (계정 전환·관리자로 돌아오기는 서버 로그인을 건드리지 않음)
-  if(!id&&!opt.keepAdmin&&Store.kind==='supabase'&&Store.sb){try{await Store.sb.auth.signOut();}catch(e){}}
+  if(!id&&!opt.keepAdmin&&Store.kind==='supabase'&&Store.sb){await Push.forget();try{await Store.sb.auth.signOut();}catch(e){}}
   Auth.id=id;Auth.canViewAll=false;
   if(!opt.keepAdmin)Auth.admin=null;
   if(opt.write!==false){try{id?localStorage.setItem('scoreflip-user',id):localStorage.removeItem('scoreflip-user');}catch(e){}}
@@ -2453,6 +2466,7 @@ async function setLoggedIn(id,opt={}){
   Cur.id=null;Cur.dirty=false;updateAcct();updateSaveBtn();
   if(id){releaseGate();if(!$('#auth').classList.contains('hide')&&!$('#authForm').classList.contains('hide'))$('#auth').classList.add('hide');}
   else if(!opt.keepAdmin){if(S.pages.length)goHome();requireLogin();} // 로그아웃하면 다시 로그인 화면
+  if(id&&!opt.keepAdmin)Push.sync();
   if(id&&!opt.skipImport)await importOld();
   renderSaved();
   if(id)claimGrade(); // 전에 올려 둔 악보로 승급할 게 있으면
@@ -2957,6 +2971,7 @@ async function openChat(){
     // 보고 있던 오픈 채팅방이 지워졌으면 전체 채팅방으로
     if(Chat.room?.oid&&!liveOpens().some(r=>r.id===Chat.room.oid)){toast('오픈 채팅방이 삭제됐어요',2200);selectRoom(PUBLIC);return;}
     renderRooms();});
+  Push.render();
   $('#openLbl').textContent=isAdmin()?'오픈 채팅방 만들기 (관리자는 제한 없음)':`오픈 채팅방 만들기 (한 사람당 ${OPEN_MAX}개)`;
   if(!Chat.room)selectRoom(PUBLIC);else selectRoom(Chat.room);
 }
@@ -2989,8 +3004,83 @@ async function delOpen(room){
 }
 async function purgeOpen(id){
   for(const m of await Doc.list(`open/${id}/msgs`)){if(m.att?.ref)try{await Files.del(m.att.ref);}catch(e){}await Doc.del(`open/${id}/msgs/${m.id}`);}
+  for(const m of await Doc.list(`open/${id}/mem`).catch(()=>[]))await Doc.del(`open/${id}/mem/${m.id}`);
   await Doc.del('open/'+id);
 }
+// 오픈 채팅방 참여(들어가면 자동) / 나가기 — 참여한 방에만 알림이 감
+const memPath=room=>`open/${room.oid}/mem/${Auth.id}`;
+async function leaveOpen(room){
+  try{await Doc.del(memPath(room));}catch(e){}
+  selectRoom(PUBLIC);toast(`‘${room.title}’ 방에서 나왔어요. 이제 이 방 알림은 안 와요 (다시 들어가면 참여)`,2600);
+}
+
+// ---------- 채팅 알림 (웹 푸시) ----------
+// 내가 들어가 있는 방(1:1 대화·참여한 오픈 채팅방, 원하면 전체 채팅방)에 메시지가 오면
+//   컴퓨터: 바탕화면 오른쪽 아래 알림 / 휴대폰: 상단 알림·잠금화면 (사이트를 닫아 둬도 옴)
+//   사이트를 보고 있을 땐 화면 오른쪽 아래 카톡식 작은 창(#kpop)
+// 기기 등록 push/<아이디>/<기기> = {sub, pub(전체 채팅방도), ua, at} — 받을 사람은 서버 SQL push_targets()가 고르고,
+// 보내기는 서버 함수 notify(supabase/functions/notify)가 함. 메시지를 보낸 쪽이 notify를 불러 줌
+const Push={
+  fn:()=>SB_URL+'/functions/v1/notify',
+  ok:()=>Store.kind==='supabase'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&/^https?:$/.test(location.protocol),
+  ios:()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches),
+  dev(){let d='';try{d=localStorage.getItem('scoreflip-push-dev');if(!d){d=newId();localStorage.setItem('scoreflip-push-dev',d);}}catch(e){d='dev';}return d;},
+  pubPref(){try{return localStorage.getItem('scoreflip-push-pub')==='1';}catch(e){return false;}},
+  async call(body){
+    const tok=(await Store.sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('로그인이 필요해요');
+    const r=await fetch(Push.fn(),{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error(r.status===404?'알림 서버 함수(notify)가 아직 없어요':'알림 서버 오류 '+r.status);return r.json();
+  },
+  // 메시지를 보낸 뒤: 받을 사람들에게 알림 보내 달라고 (실패해도 채팅엔 영향 없음)
+  ping(path){if(Store.kind==='supabase')Push.call({path}).catch(e=>console.warn('알림 보내기 실패',e));},
+  async sub(){const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription();},
+  async save(s){if(!Auth.id||Auth.admin)return;await Doc.set(`push/${Auth.id}/${Push.dev()}`,{sub:s.toJSON(),pub:Push.pubPref(),ua:navigator.userAgent.slice(0,120),at:Date.now()});},
+  // 알림 켜기: 브라우저 허락 → 이 기기 등록
+  async enable(){
+    if(!Push.ok()){toast(Push.ios()?'아이폰·아이패드는 Safari에서 공유 → ‘홈 화면에 추가’로 설치한 앱에서만 알림이 돼요':'이 브라우저(또는 이 주소)에선 알림을 쓸 수 없어요',5000);return false;}
+    if(Push.ios()){toast('아이폰·아이패드는 Safari에서 공유 → ‘홈 화면에 추가’로 설치한 앱에서만 알림이 돼요',5000);return false;}
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast(perm==='denied'?'알림이 차단돼 있어요. 주소창 왼쪽 자물쇠(사이트 설정) → 알림 → 허용으로 바꿔 주세요':'알림을 허락하지 않았어요',5000);Push.render();return false;}
+    try{
+      let s=await Push.sub();
+      if(!s){const {pub}=await Push.call({op:'key'});const reg=await navigator.serviceWorker.ready;s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(pub)});}
+      await Push.save(s);toast('🔔 알림을 켰어요. 내가 들어가 있는 채팅방에 메시지가 오면 알려 드려요',3000);
+    }catch(e){console.error(e);toast('알림을 켜지 못했어요: '+(e.message||e),5000);}
+    Push.render();return true;
+  },
+  async disable(){try{const s=await Push.sub();if(s)await s.unsubscribe();}catch(e){}await Push.forget();toast('🔕 이 기기 알림을 껐어요',2000);Push.render();},
+  // 로그아웃 전에: 이 기기 등록을 지워서 다음 사람이 내 알림을 받지 않게
+  async forget(){if(Store.kind!=='supabase'||!Auth.id||Auth.admin)return;try{await Doc.del(`push/${Auth.id}/${Push.dev()}`);}catch(e){}},
+  // 로그인했을 때: 이 기기가 알림을 켜 둔 상태면 지금 아이디로 다시 등록 (브라우저가 주소를 바꿨을 수도 있음)
+  async sync(){if(!Push.ok()||!Auth.id||Auth.admin||Notification.permission!=='granted')return;try{const s=await Push.sub();if(s)await Push.save(s);}catch(e){}Push.render();},
+  async on(){if(!Push.ok()||Notification.permission!=='granted')return false;try{return !!await Push.sub();}catch(e){return false;}},
+  async render(){
+    const b=$('#notifBtn'),p=$('#pubNotifWrap');if(!b)return;
+    const on=await Push.on();b.textContent=on?'🔔 알림 켜짐':'🔕 알림 켜기';b.classList.toggle('on',on);
+    b.title=on?'누르면 이 기기 알림을 꺼요':'내가 들어가 있는 채팅방에 메시지가 오면 컴퓨터 오른쪽 아래·휴대폰 상단/잠금화면에 알림';
+    b.classList.toggle('hide',Store.kind!=='supabase');p.classList.toggle('hide',!on);$('#pubNotif').checked=Push.pubPref();
+  },
+};
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
+// 방 키('public' / 'dm:a~b' / 'open:<id>') → 방
+async function roomByKey(k){
+  if(!k||k==='public')return PUBLIC;
+  if(k.startsWith('dm:')){const tid=k.slice(3);return tid.split('~').includes(Auth.id)||isAdmin()?dmRoom(tid):null;}
+  if(k.startsWith('open:')){const id=k.slice(5),o=await Doc.get('open/'+id).catch(()=>null);return o&&!o.deleted?openRoom({id,...o}):null;}
+  return null;
+}
+async function openChatRoom(k){const r=await roomByKey(k);if(r)Chat.room=r;if($('#chat').classList.contains('hide'))await openChat();else if(r)selectRoom(r);}
+// 사이트를 보고 있을 때 온 알림: 오른쪽 아래 카톡식 작은 창 (지금 그 방을 보고 있으면 안 띄움)
+let kpopT=0;
+function showKpop(d){
+  if(!$('#chat').classList.contains('hide')&&Chat.room?.key===d.room)return;
+  const k=$('#kpop');k.querySelector('.kt').textContent=d.title||'새 메시지';k.querySelector('.kb').textContent=d.body||'';
+  k.dataset.room=d.room||'';k.classList.remove('hide');k.classList.remove('in');void k.offsetWidth;k.classList.add('in');
+  clearTimeout(kpopT);kpopT=setTimeout(()=>k.classList.add('hide'),6000);
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
+  const d=e.data||{};if(d.type==='push')showKpop(d);else if(d.type==='open'&&Auth.id)openChatRoom(d.room);
+});
 function renderRooms(){
   const L=$('#roomList');L.innerHTML='';
   const add=(room,label,extra)=>{const d=document.createElement('div');d.className='room'+(Chat.room?.key===room.key?' on':'');
@@ -3018,9 +3108,11 @@ function selectRoom(room){
   const canWrite=!isRep&&(!room.users||room.users.includes(Auth.id));
   $('#msgForm').classList.toggle('hide',!canWrite);
   const T=$('#roomTitle');T.innerHTML=isRep?'🚨 신고함 — 신고된 메시지':room.key==='public'?'📢 전체 채팅방 — 모든 회원'
-    :room.oid?'🌐 '+esc(room.title)+' — 방장 '+whoHTML(room.owner)+(isAdmin()||room.owner===Auth.id?'<button class="btn danger" id="openDel">🗑 방 지우기</button>':'')
+    :room.oid?'🌐 '+esc(room.title)+' — 방장 '+whoHTML(room.owner)+'<button class="btn" id="openLeave" title="나가면 이 방 알림이 안 와요">🚪 나가기</button>'+(isAdmin()||room.owner===Auth.id?'<button class="btn danger" id="openDel">🗑 방 지우기</button>':'')
     :'💬 '+(room.users.includes(Auth.id)?whoHTML(room.users.find(u=>u!==Auth.id)||Auth.id)+' 님과 1:1 대화':whoHTML(room.users[0])+' ↔ '+whoHTML(room.users[1])+' (관리자 열람 중)');
   if(room.oid&&$('#openDel'))$('#openDel').onclick=()=>delOpen(room);
+  if(room.oid){$('#openLeave').onclick=()=>leaveOpen(room);
+    if(!Auth.admin)Doc.set(memPath(room),{at:Date.now()}).catch(()=>{});}   // 들어가면 참여 (알림 받음)
   const L=$('#msgList');L.innerHTML='<div class="lempty">불러오는 중…</div>';
   L.dataset.room='';msgNodes.forEach(n=>n.remove());msgNodes.clear(); // 방을 열 때마다 새로 그림 (보는 사람이 바뀌면 버튼도 달라짐)
   if(isRep){renderReports();return;}
@@ -3086,7 +3178,7 @@ async function postMsg(room,text,att){
   const acc=await Doc.get('accounts/'+Auth.id);const m=acc?accBlock(acc):'계정을 찾을 수 없어요';
   if(m){closeChat();await setLoggedIn(null);throw new Error(m);}
   const at=Date.now(),msg={from:Auth.id,text:text.slice(0,500),at};if(att)msg.att=att;
-  await Doc.set(`${room.col}/${newId()}`,msg);
+  const mpath=`${room.col}/${newId()}`;await Doc.set(mpath,msg);Push.ping(mpath);   // 받는 사람들에게 알림
   if(room.tid)await Doc.set('dms/'+room.tid,{users:room.users,last:(text||(att?'📎 '+att.name:'')).slice(0,60),lastAt:at});
   if(Store.kind!=='artifact'&&Chat.room===room)renderMsgs(room,await Doc.list(room.col)); // 실시간 알림을 기다리지 않고 바로 한 번 그려 준다
 }
@@ -3651,6 +3743,10 @@ $('#msgForm').addEventListener('submit',sendMsg);
 $('#attIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';sendAttachment(f);});
 $('#dmStart').addEventListener('click',startDm);
 $('#openMake').addEventListener('click',makeOpen);
+$('#notifBtn').addEventListener('click',async()=>{if(await Push.on())await Push.disable();else await Push.enable();});
+$('#pubNotif').addEventListener('change',async e=>{try{localStorage.setItem('scoreflip-push-pub',e.target.checked?'1':'0');}catch(x){}
+  try{const s=await Push.sub();if(s)await Push.save(s);toast(e.target.checked?'전체 채팅방 알림도 받아요':'전체 채팅방 알림은 안 받아요',1800);}catch(x){toast('바꾸지 못했어요',2000);}});
+$('#kpop').addEventListener('click',e=>{const k=$('#kpop');k.classList.add('hide');if(e.target.closest('.kc'))return;if(Auth.id)openChatRoom(k.dataset.room);});
 $('#openName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();makeOpen();}});
 $('#instSel').value=S.inst;
 $('#instSel').addEventListener('change',e=>{
@@ -3730,7 +3826,9 @@ window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요
     const acc=id?await Doc.get('accounts/'+id).catch(()=>({id})):null;
     if(acc&&!accBlock(acc)){Auth.id=id;Auth.canViewAll=!!acc.canViewAll;Auth.acc=acc;try{localStorage.setItem('scoreflip-user',id);}catch(e){}updateAcct();}
     else if(id){try{await Store.sb.auth.signOut();}catch(e){}if(accBlock(acc))toast('로그아웃했어요. '+accBlock(acc),8000);}
-    if(Auth.id){await Gr.load();updateAcct();claimGrade();mergeAliasScores();checkAliasServer();}
+    if(Auth.id){await Gr.load();updateAcct();claimGrade();mergeAliasScores();checkAliasServer();Push.sync();
+      // 알림을 눌러 열린 경우(?room=…) 그 채팅방으로
+      const rk=new URLSearchParams(location.search).get('room');if(rk){history.replaceState(null,'',location.pathname);openChatRoom(rk);}}
     renderSaved();if(!Auth.id)requireLogin();return;
   }
   const acc=id&&ID_RE.test(id)?await Doc.get('accounts/'+id).catch(()=>null):null;
