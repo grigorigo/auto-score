@@ -166,6 +166,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .gbadge{display:inline-block;margin-left:4px;padding:0 5px;border-radius:5px;font-size:10px;font-weight:700;line-height:15px;vertical-align:1px;color:var(--gc);border:1px solid var(--gc);letter-spacing:.02em}
 .vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:3px;flex:none}
 .who{white-space:nowrap}
+.who.peek{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.35);text-underline-offset:3px}
 #savedList{max-height:46vh;overflow:auto;padding:4px 6px}
 .litem{display:flex;align-items:center;gap:8px;padding:8px;border-radius:9px;cursor:pointer}
 .litem:hover{background:var(--panel2)}
@@ -555,8 +556,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     </form>
     <div class="abody hide" id="authMe"><p style="margin:0"><b id="meId"></b> 아이디로 로그인했어요.</p>
       <div id="meGrade" class="gradebox"></div>
-      <div id="nickBox" class="hide" style="display:flex;flex-direction:column;gap:8px"><label>표시 이름 (관리자 — 헤더·회원 목록·채팅·공유 폴더에 아이디 대신 보여요. 비우면 아이디)<input id="nickIn" maxlength="20" autocomplete="off"></label><button class="btn" id="nickBtn">이름 바꾸기</button>
-        <p class="anote" style="margin:0">로그인은 <b>dmscksdl213</b> 또는 <b>auto-score</b> 아이디(각자 비밀번호) 둘 다 이 관리자 계정으로 들어와요.</p></div>
+      <div id="nickBox" class="hide" style="display:flex;flex-direction:column;gap:8px"><label><span id="nickLbl">표시 이름</span><input id="nickIn" maxlength="20" autocomplete="off"></label><button class="btn" id="nickBtn">이름 바꾸기</button>
+        <p class="anote" style="margin:0" id="nickNote"></p></div>
       <div id="pwChange" class="hide" style="display:flex;flex-direction:column;gap:8px"><label>새 비밀번호 (6자 이상)<input id="newPw" type="password" autocomplete="new-password"></label><button class="btn" id="pwChangeBtn">비밀번호 바꾸기</button></div>
       <button class="btn" id="logoutBtn">로그아웃</button></div>
   </div>
@@ -1381,7 +1382,7 @@ async function loadFiles(list,saved){
       // 다른 사람 악보(관리자·열람 권한)는 보기만 — 저장하면 내 악보로 새로 복사된다
       const other=saved.shared||(saved.owner&&saved.owner!==Auth.id);
       Cur.id=other?null:saved.id;applyState(saved.state);
-      if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':saved.owner+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);
+      if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':shownName(saved.owner)+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);
     }
     updateSaveBtn();
   }
@@ -2280,9 +2281,21 @@ const ADMIN_ID='dmscksdl213';
 const ADMIN_ALIASES=['auto-score'];
 const isAliasId=id=>ADMIN_ALIASES.includes(id);
 const canonId=id=>id&&isAliasId(id)?ADMIN_ID:id;
-// 관리자 표시 이름 (accounts/관리자 문서의 nick) — 헤더·회원 관리·채팅·공유 폴더에서 아이디 대신 보임
-const Nick={v:''};
-const shownName=id=>id===ADMIN_ID&&Nick.v?Nick.v:id;
+// 표시 이름 (accounts/<아이디>의 nick) — 헤더·회원 관리·채팅·공유 폴더에서 아이디 대신 보임
+// 관리자 아이디는 다른 사람에게 절대 안 보이게: 이름이 없거나 아직 못 읽었어도 '관리자'로 보임 (관리자 본인만 내 계정 창에서 아이디를 봄)
+// 일반 회원은 두 달(NICK_DAYS)에 한 번 바꿀 수 있고, 다른 사람은 이름을 누르면 아이디를 볼 수 있음
+const NICK_DAYS=60,NICK_MAX=20;
+const Nick={map:new Map(),get v(){return Nick.map.get(ADMIN_ID)||'';}};
+const shownName=id=>{id=canonId(id);if(!id)return '';const n=Nick.map.get(id);return n||(id===ADMIN_ID?'관리자':id);};
+const cleanNick=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,NICK_MAX);
+// 쓸 수 없는 이름이면 이유, 괜찮으면 null (서버 set_nick()과 같은 규칙)
+function nickProblem(v,me){
+  if(!v)return null;const l=v.toLowerCase();
+  if(me!==ADMIN_ID&&/관리자|운영자|admin|auto-?score/i.test(v))return '관리자로 착각할 수 있는 이름은 쓸 수 없어요';
+  for(const [id,n] of Nick.map)if(id!==me&&n.toLowerCase()===l)return '다른 회원이 이미 쓰는 이름이에요';
+  for(const id of Gr.map.keys())if(id!==me&&id.toLowerCase()===l)return '다른 회원의 아이디와 같은 이름은 쓸 수 없어요';
+  return null;
+}
 const CONTACT='dmscksdl213@gmail.com';
 const BAN_MSG=`이용이 영구정지된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
 const DEL_MSG=`삭제된 계정이에요. 관리자에게 문의해 주세요 (문의 메일: ${CONTACT})`;
@@ -2305,7 +2318,7 @@ const GRADES=[
 const gradeOf=k=>GRADES.find(g=>g.k===k)||GRADES[0];
 const gradeRank=k=>GRADES.indexOf(gradeOf(k));
 const earnedGrade=n=>[...GRADES].reverse().find(g=>g.up!=null&&n>=g.up)||GRADES[0];
-const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts')){Gr.map.set(a.id,a.grade||'new');if(a.id===ADMIN_ID)Nick.v=(a.nick||'').trim();}}catch(e){}}};
+const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts')){Gr.map.set(a.id,a.grade||'new');const n=cleanNick(a.nick);if(n)Nick.map.set(a.id,n);else Nick.map.delete(a.id);}}catch(e){}}};
 // 직접 만든 악보(✏️)를 공유 폴더에 올린 개수 — 삭제된 것 빼고, 같은 제목은 한 번만
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
 // 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
@@ -2601,7 +2614,7 @@ async function renderSaved(){
     L.innerHTML='<div class="lempty">로그인하면 내 아이디에 저장한 악보가 여기에 보여요.<br><button class="btn primary" id="savedLogin" style="margin-top:10px">로그인 · 회원가입</button></div>';
     $('#savedLogin').onclick=()=>openAuth('login');return;
   }
-  $('#savedWhere').textContent='👤 '+Auth.id+(Store.kind==='local'?' · 이 브라우저':'');
+  $('#savedWhere').textContent='👤 '+shownName(Auth.id)+(Store.kind==='local'?' · 이 브라우저':'');
   let rows;
   try{rows=await listScores();}catch(e){console.error(e);L.innerHTML=`<div class="lempty">목록을 불러오지 못했어요${navigator.onLine?'':'<br>(인터넷 연결이 없어요)'}</div>`;return;}
   if(!rows.length){L.innerHTML='<div class="lempty">아직 저장한 악보가 없어요.<br>악보를 연 뒤 위쪽 <b>💾 저장</b>을 누르세요.</div>';return;}
@@ -2669,8 +2682,7 @@ function openAuth(m,after){
   Auth.after=after||null;$('#auth').classList.remove('hide');
   $('#authForm').classList.toggle('hide',!!Auth.id);$('#authMe').classList.toggle('hide',!Auth.id);
   $('#auth .sheet').classList.toggle('wide',!!Auth.id);
-  if(Auth.id){$('#authTitle').textContent='내 계정';$('#meId').textContent=shownName(Auth.id)!==Auth.id?`${shownName(Auth.id)} (${Auth.id})`:Auth.id;
-    $('#nickBox').classList.toggle('hide',!isAdmin()||!!Auth.admin);$('#nickIn').value=Nick.v;$('#nickIn').placeholder=ADMIN_ID;
+  if(Auth.id){$('#authTitle').textContent='내 계정';renderNickBox();
     $('#pwChange').classList.toggle('hide',!(Store.kind==='supabase'&&!Auth.admin));$('#newPw').value='';
     // 내 등급 + 등급표
     renderMeGrade(null);
@@ -2684,12 +2696,43 @@ function openAuth(m,after){
     ?'☁ <b>claude.ai 저장소</b>에 저장돼요. 다른 기기에서도 이 게시본 링크로 열면 같은 아이디로 로그인돼요.'
     :'⚠ 지금은 <b>이 브라우저에만</b> 저장돼요 (파일로 열었거나 claude.ai에 로그인하지 않음). claude.ai에서 만든 아이디는 여기서 안 되니, claude.ai 게시본 링크를 claude.ai에 로그인한 상태로 열어 주세요.';});
 }
+// 내 계정 창의 표시 이름 칸. 관리자는 언제든, 일반 회원은 마지막으로 바꾼 뒤 두 달이 지나야
+const nickNextAt=()=>isAdmin()?0:(+(Auth.acc?.nickAt)||0)+NICK_DAYS*864e5;
+function renderNickBox(){
+  const adm=isAdmin(),nm=Nick.map.get(Auth.id)||'';
+  // 내 아이디는 나만 보는 창이라 같이 보여 줌
+  $('#meId').textContent=nm?`${nm} (${Auth.id})`:Auth.id;
+  $('#nickBox').classList.toggle('hide',!!Auth.admin);   // 계정 전환 중엔 남의 이름을 못 바꿈
+  $('#nickIn').value=nm;$('#nickIn').placeholder=adm?'관리자':Auth.id;
+  $('#nickLbl').textContent=adm?'표시 이름 (관리자 — 다른 사람에겐 아이디 대신 이 이름만 보여요. 비우면 ‘관리자’)'
+    :`표시 이름 (헤더·채팅·공유 폴더에 아이디 대신 보여요. ${NICK_DAYS/30}달에 한 번 바꿀 수 있어요. 비우면 아이디)`;
+  const next=nickNextAt(),wait=next>Date.now();
+  $('#nickIn').disabled=$('#nickBtn').disabled=wait;
+  $('#nickNote').innerHTML=adm?'로그인은 두 관리자 아이디(각자 비밀번호) 어느 쪽으로 해도 이 계정으로 들어와요. 관리자 아이디는 다른 회원에게 보이지 않아요.'
+    :wait?`다음 변경 가능: <b>${esc(untilStr(next))}</b> 이후`:'다른 회원은 내 이름을 누르면 아이디도 볼 수 있어요.';
+}
 $('#nickBtn').addEventListener('click',async()=>{
-  if(!isAdmin()||Auth.admin)return;const v=$('#nickIn').value.replace(/\s+/g,' ').trim().slice(0,20);
-  try{await Doc.update('accounts/'+ADMIN_ID,{nick:v});Nick.v=v;updateAcct();
-    $('#meId').textContent=v?`${v} (${ADMIN_ID})`:ADMIN_ID;if(!$('#empty').classList.contains('hide'))renderSaved();
-    toast(v?`표시 이름을 ‘${v}’(으)로 바꿨어요`:'표시 이름을 지웠어요. 이제 아이디로 보여요',2400);}
-  catch(e){toast(/권한/.test(e.message||'')&&Store.kind==='supabase'&&await aliasLogin()?ALIAS_SQL_MSG:'이름을 바꾸지 못했어요: '+(e.message||e),e.message&&/권한/.test(e.message)?10000:3000);}
+  if(!Auth.id||Auth.admin)return;const me=Auth.id,v=cleanNick($('#nickIn').value),adm=isAdmin();
+  if(v===(Nick.map.get(me)||''))return toast('지금 이름과 같아요',1600);
+  if(nickNextAt()>Date.now())return toast(`표시 이름은 ${NICK_DAYS/30}달에 한 번 바꿀 수 있어요 (${untilStr(nickNextAt())} 이후)`,3000);
+  await Gr.load();const bad=nickProblem(v,me);if(bad)return toast(bad,2600);
+  if(!adm&&!$('#nickBtn').dataset.ok){$('#nickBtn').dataset.ok=1;$('#nickBtn').textContent=`한 번 더 누르면 바꿔요 (${NICK_DAYS/30}달 동안 다시 못 바꿈)`;
+    setTimeout(()=>{delete $('#nickBtn').dataset.ok;$('#nickBtn').textContent='이름 바꾸기';},4000);return;}
+  delete $('#nickBtn').dataset.ok;$('#nickBtn').textContent='이름 바꾸기';
+  const at=Date.now();
+  try{
+    if(Store.kind==='supabase'){const {error}=await Store.sb.rpc('set_nick',{v});if(error)throw error;}
+    else await Doc.update('accounts/'+me,{nick:v,nickAt:at});
+    if(v)Nick.map.set(me,v);else Nick.map.delete(me);if(Auth.acc)Auth.acc.nickAt=at;
+    updateAcct();renderNickBox();if(!$('#empty').classList.contains('hide'))renderSaved();
+    toast(v?`표시 이름을 ‘${v}’(으)로 바꿨어요`:adm?'표시 이름을 지웠어요. 다른 사람에겐 ‘관리자’로 보여요':'표시 이름을 지웠어요. 이제 아이디로 보여요',2400);}
+  catch(e){const m=String(e?.message||e||'');
+    toast(/nick too soon/.test(m)?`표시 이름은 ${NICK_DAYS/30}달에 한 번 바꿀 수 있어요`
+      :/nick taken/.test(m)?'다른 회원이 이미 쓰는 이름(또는 아이디)이에요'
+      :/nick reserved/.test(m)?'관리자로 착각할 수 있는 이름은 쓸 수 없어요'
+      :/nick blocked/.test(m)?'정지된 계정은 이름을 바꿀 수 없어요'
+      :/set_nick|function|schema cache|PGRST202|404/i.test(m)||(adm&&/권한|permission/i.test(m))?'⚠ 회원 서버 설정이 예전 것이라 이름을 못 바꿔요. 관리자가 Supabase SQL Editor에서 server/supabase-setup.sql을 다시 실행해야 해요'
+      :'이름을 바꾸지 못했어요: '+m,6000);}
 });
 function closeAuth(){if($('#auth').classList.contains('gate')&&!Auth.id)return;$('#auth').classList.add('hide');Auth.after=null;}
 // 무조건 로그인: 로그인 안 했으면 화면 전체를 로그인 창으로 덮는다 (닫기 없음)
@@ -2818,7 +2861,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" aria-label="인증된 관리자"><title>관리자</title><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.6 12.3l3 3 5.8-6.2"/></svg>';
 // 이름 + 관리자 파란 딱지 + 회원 등급 딱지 (일반 1은 딱지 없음)
 const gradeBadge=id=>{const g=gradeOf(id===ADMIN_ID?'vip':Gr.map.get(id)); /* 관리자는 항상 VIP 딱지 */return !g.badge?'':`<span class="gbadge" style="--gc:${g.color}">${esc(g.badge)}</span>`;};
-const whoHTML=id=>`<span class="who"${shownName(id)!==id?` title="아이디: ${esc(id)}"`:''}>${esc(shownName(id))}${id===ADMIN_ID?VBADGE:''}${gradeBadge(id)}</span>`;
+// 관리자는 아이디를 절대 안 붙임. 다른 회원은 표시 이름이 있으면 눌러서(마우스를 올려서) 아이디를 볼 수 있음
+const whoHTML=id=>{id=canonId(id);const nm=shownName(id),adm=id===ADMIN_ID,peek=!adm&&nm!==id;
+  return `<span class="who${peek?' peek':''}"${peek?` data-uid="${esc(id)}" title="아이디: ${esc(id)} (누르면 보기)"`:''}>${esc(nm)}${adm?VBADGE:''}${gradeBadge(id)}</span>`;};
+document.addEventListener('click',e=>{const w=e.target.closest?.('.who.peek[data-uid]');if(!w||e.target.closest('button,a,select'))return;
+  e.stopPropagation();toast(`${w.textContent.trim()} 님의 아이디: ${w.dataset.uid}`,2600);},true);
 
 // ---------- 공유 폴더 · 삭제 폴더 ----------
 // shared/<id> = {name, files(복사본), state, owner, createdAt, deleted, deletedAt, deletedBy}
@@ -2885,11 +2932,12 @@ async function openChat(){
   if(!Auth.id){toast('채팅은 로그인한 뒤 쓸 수 있어요',2200);openAuth('login',openChat);return;}
   const acc=await Doc.get('accounts/'+Auth.id);const m=acc?accBlock(acc):'계정을 찾을 수 없어요. 다시 로그인해 주세요';
   if(m){await setLoggedIn(null);toast(m,6000);return;}
+  await Gr.load();   // 그사이 바뀐 표시 이름 반영
   $('#chat').classList.remove('hide');
   $('#chatNote').textContent=isAdmin()?'🛡 관리자: 모든 대화를 실시간으로 보고 지울 수 있어요':'관리자는 모든 메시지를 볼 수 있어요 · 나쁜 메시지는 🚨 신고';
   // 1:1 대화 상대 목록
   const accs=(await Doc.list('accounts')).filter(a=>!a.deleted&&!a.banned&&a.id!==Auth.id&&!isAliasId(a.id)).sort((a,b)=>a.id.localeCompare(b.id));
-  $('#dmTo').innerHTML=accs.length?accs.map(a=>`<option value="${esc(a.id)}">${esc(shownName(a.id))}${a.id===ADMIN_ID?' ✔':''}</option>`).join(''):'<option value="">(다른 회원이 없어요)</option>';
+  $('#dmTo').innerHTML=accs.length?accs.map(a=>`<option value="${esc(a.id)}">${esc(shownName(a.id))}${a.id===ADMIN_ID?' ✔':shownName(a.id)!==a.id?' ('+esc(a.id)+')':''}</option>`).join(''):'<option value="">(다른 회원이 없어요)</option>';
   if(Chat.unThreads)Chat.unThreads();
   Chat.unThreads=Doc.watch('dms',list=>{Chat.threads=list;renderRooms();});
   if(!Chat.room)selectRoom(PUBLIC);else selectRoom(Chat.room);
@@ -3183,7 +3231,7 @@ async function openCreated(sf,file,saved,keep){
   S.created={sf,slots:r.slots,byMeasure:sf.measures.map(m=>m.notes||[])};S.srcFiles=[file];
   S.beats=sf.beats;bs.value=S.beats;buildBeatDots();setBpm(sf.bpm,true);
   if(saved){const other=saved.shared||(saved.owner&&saved.owner!==Auth.id);Cur.id=other?null:saved.id;applyState(saved.state);
-    if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':saved.owner+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);}
+    if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':shownName(saved.owner)+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);}
   if(keptId){Cur.id=keptId;Cur.filesChanged=true;Cur.dirty=true;}
   updateSaveBtn();updateCreatedUI();$('#busy').classList.remove('show');
 }
