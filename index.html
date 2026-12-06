@@ -560,7 +560,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하면 저작권법에 따라 처벌받을 수 있어요. 위반한 악보·메시지는 예고 없이 삭제되고 계정이 정지될 수 있어요.</p>
       <p class="anote">로그인해야 이 사이트를 쓸 수 있어요. 로그인하면 저장한 악보가 내 아이디에 모여서, 같은 사이트를 다른 기기에서 열어도 로그인만 하면 다시 볼 수 있어요. 비밀번호는 암호화해서 보관하지만, 다른 곳에서 쓰는 중요한 비밀번호는 쓰지 마세요. 사이트 관리자는 회원 목록과 저장한 악보를 볼 수 있어요.</p>
     </form>
-    <div class="abody hide" id="authMe"><p style="margin:0"><b id="meId"></b> 아이디로 로그인했어요.</p>
+    <div class="abody hide" id="authMe"><p style="margin:0"><b id="meId"></b> 님으로 로그인했어요.</p>
       <div id="meGrade" class="gradebox"></div>
       <div id="nickBox" class="hide" style="display:flex;flex-direction:column;gap:8px"><label><span id="nickLbl">표시 이름</span><input id="nickIn" maxlength="20" autocomplete="off"></label><button class="btn" id="nickBtn">이름 바꾸기</button>
         <p class="anote" style="margin:0" id="nickNote"></p></div>
@@ -2706,8 +2706,8 @@ function openAuth(m,after){
 const nickNextAt=()=>isAdmin()?0:(+(Auth.acc?.nickAt)||0)+NICK_DAYS*864e5;
 function renderNickBox(){
   const adm=isAdmin(),nm=Nick.map.get(Auth.id)||'';
-  // 내 아이디는 나만 보는 창이라 같이 보여 줌
-  $('#meId').textContent=nm?`${nm} (${Auth.id})`:Auth.id;
+  // 표시 이름만 보여 줌 (화면 공유 등으로 아이디가 드러나지 않게 — 사용자 요청)
+  $('#meId').textContent=shownName(Auth.id);
   $('#nickBox').classList.toggle('hide',!!Auth.admin);   // 계정 전환 중엔 남의 이름을 못 바꿈
   $('#nickIn').value=nm;$('#nickIn').placeholder=adm?'관리자':Auth.id;
   $('#nickLbl').textContent=adm?'표시 이름 (관리자 — 다른 사람에겐 아이디 대신 이 이름만 보여요. 비우면 ‘관리자’)'
