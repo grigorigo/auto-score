@@ -1730,7 +1730,7 @@ const posAt=t=>A.startPos+(t-A.t0-A.countSec)/spm();
 function ensureAudio(){
   if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();
     metroGain=ac.createGain();metroGain.connect(ac.destination);
-    songGain=ac.createGain();songGain.connect(ac.destination);applyVolumes();}catch(e){ac=null;}}
+    songGain=ac.createGain();songGain.connect(ac.destination);applyVolumes();loadSamples();}catch(e){ac=null;}}
   if(ac&&ac.state!=='running')ac.resume().catch(()=>{});
 }
 let pending=[];
@@ -3371,8 +3371,25 @@ const keepNodes=(nodes,t)=>{nodes.forEach(o=>pending.push({o,t}));if(pending.len
 const HH={open:null};
 function hhChoke(t){const o=HH.open;if(!o||t<=o.t)return;HH.open=null;
   try{o.g.gain.cancelScheduledValues(t);o.g.gain.setTargetAtTime(0.0001,t,0.012);}catch(e){}}
+// 실제 드럼 음원 (sounds/<이름>.wav — 사용자가 녹음해 준 소리를 앞 무음·잡음 다듬고 EQ·압축). 스네어·클로즈 하이햇·림샷은 합성 소리 그대로
+//   못 불러오면(파일로 열기·claude.ai 게시본·오프라인 첫 방문) 합성 소리로
+const SMP={keys:['kick','hhopen','hhpedal','crash','ride','tom1','tom2','floor'],buf:{},started:false,
+  lvl:{kick:1,tom1:.85,tom2:.85,floor:.9,hhopen:.5,hhpedal:.5,crash:.55,ride:.5}};
+function loadSamples(){
+  if(SMP.started||!ac||!/^https?:$/.test(location.protocol))return;SMP.started=true;
+  for(const k of SMP.keys)fetch('sounds/'+k+'.wav').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>new Promise((ok,no)=>ac.decodeAudioData(ab,ok,no))).then(b=>{SMP.buf[k]=b;}).catch(()=>{});
+}
+function sampleHit(k,t,out,nodes){
+  const b=SMP.buf[k];if(!b)return false;
+  if(k==='hhopen'||k==='hhpedal')hhChoke(t);
+  const s=ac.createBufferSource();s.buffer=b;const g=ac.createGain();g.gain.value=SMP.lvl[k]||.8;
+  s.connect(g).connect(out);s.start(t);nodes.push(s);if(k==='hhopen')HH.open={g,t};
+  return true;
+}
 function drumHit(k,t,out,keep){
   if(!ac)return [];out=out||sndOut();const nodes=[];
+  loadSamples();
+  if(sampleHit(k,t,out,nodes)){if(keep)keepNodes(nodes,t);return nodes;}
   const env=(peak,dec)=>{const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+dec);g.connect(out);return g;};
   const tone=(type,f0,f1,dur,peak,dec)=>{const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
     o.connect(env(peak,dec));o.start(t);o.stop(t+dec+0.05);nodes.push(o);};
