@@ -3409,8 +3409,8 @@ function hhChoke(t){const o=HH.open;if(!o||t<=o.t)return;HH.open=null;
   try{o.g.gain.cancelScheduledValues(t);o.g.gain.setTargetAtTime(0.0001,t,0.012);}catch(e){}}
 // 실제 드럼 음원 (sounds/<이름>.wav — 사용자가 녹음해 준 소리를 앞 무음·잡음 다듬고 EQ·압축). 스네어·림샷은 합성 소리 그대로
 //   못 불러오면(파일로 열기·claude.ai 게시본·오프라인 첫 방문) 합성 소리로
-const SMP={keys:['kick','hihat','hhopen','hhpedal','crash','ride','tom1','tom2','floor'],buf:{},started:false,
-  lvl:{kick:1,tom1:.85,tom2:.85,floor:.9,hihat:.5,hhopen:.5,hhpedal:.5,crash:.55,ride:.5}};
+const SMP={keys:['kick','snare','hihat','hhopen','hhpedal','crash','ride','tom1','tom2','floor'],buf:{},started:false,
+  lvl:{kick:1,snare:.9,tom1:.85,tom2:.85,floor:.9,hihat:.5,hhopen:.5,hhpedal:.5,crash:.55,ride:.5}};
 function loadSamples(){
   if(SMP.started||!ac||!/^https?:$/.test(location.protocol))return;SMP.started=true;
   for(const k of SMP.keys)fetch('sounds/'+k+'.wav').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>new Promise((ok,no)=>ac.decodeAudioData(ab,ok,no))).then(b=>{SMP.buf[k]=b;}).catch(()=>{});
