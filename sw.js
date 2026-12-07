@@ -1,7 +1,7 @@
 // 악보 자동 넘김 — 오프라인용 서비스 워커
 // 한 번 접속하면 앱(이 파일들 + pdf.js + 글꼴 + 회원 서버 라이브러리)을 브라우저에 저장해 두고, 인터넷이 없어도 열리게 한다.
 // 앱을 고치면 VERSION만 올리면 된다.
-const VERSION = 'scoreflip-v29';
+const VERSION = 'scoreflip-v30';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -51,7 +51,7 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const front = cs.find(c => c.visibilityState === 'visible' && c.focused);
-    if (front) { front.postMessage({ type: 'push', ...d }); return; }
+    if (front && !d.force) { front.postMessage({ type: 'push', ...d }); return; }   // force = 알림 시험(보고 있어도 운영체제 알림으로)
     await self.registration.showNotification(d.title || '악보 자동 넘김', {
       body: d.body || '', tag: d.tag || 'chat', renotify: true,
       icon: './icon-192.png', badge: './icon-192.png', data: { room: d.room || '' },

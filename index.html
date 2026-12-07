@@ -535,7 +535,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 <div id="nextPv" class="hide"><div class="pv"><span id="pvL1">다음</span><canvas id="pv1"></canvas></div></div>
 <div id="chat" class="modal hide">
   <div class="sheet chatsheet">
-    <div class="mhead"><b>💬 채팅</b><span class="lbl" id="chatNote">관리자는 모든 메시지를 볼 수 있어요</span><label id="pubNotifWrap" class="lbl hide" title="전체 채팅방은 메시지가 많아서 기본은 꺼져 있어요"><input type="checkbox" id="pubNotif"> 전체 채팅방 알림도</label><button class="btn hide" id="notifBtn">🔕 알림 켜기</button><button class="btn sq" id="chatClose" title="닫기">✕</button></div>
+    <div class="mhead"><b>💬 채팅</b><span class="lbl" id="chatNote">관리자는 모든 메시지를 볼 수 있어요</span><label id="pubNotifWrap" class="lbl hide" title="전체 채팅방은 메시지가 많아서 기본은 꺼져 있어요"><input type="checkbox" id="pubNotif"> 전체 채팅방 알림도</label><button class="btn hide" id="notifBtn">🔕 알림 켜기</button><button class="btn hide" id="notifTest" title="이 아이디로 알림을 켠 모든 기기에 시험 알림을 보내요">🔔 시험</button><button class="btn sq" id="chatClose" title="닫기">✕</button></div>
     <div class="cbody">
       <div class="crooms">
         <div id="roomList"></div>
@@ -3044,7 +3044,7 @@ const Push={
     try{
       let s=await Push.sub();
       if(!s){const {pub}=await Push.call({op:'key'});const reg=await navigator.serviceWorker.ready;s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(pub)});}
-      await Push.save(s);toast('🔔 알림을 켰어요. 내가 들어가 있는 채팅방에 메시지가 오면 알려 드려요',3000);
+      await Push.save(s);toast('🔔 알림을 켰어요. 시험 알림을 하나 보내 볼게요',3000);setTimeout(()=>Push.test(),1500);
     }catch(e){console.error(e);toast('알림을 켜지 못했어요: '+(e.message||e),5000);}
     Push.render();return true;
   },
@@ -3058,7 +3058,16 @@ const Push={
     const b=$('#notifBtn'),p=$('#pubNotifWrap');if(!b)return;
     const on=await Push.on();b.textContent=on?'🔔 알림 켜짐':'🔕 알림 켜기';b.classList.toggle('on',on);
     b.title=on?'누르면 이 기기 알림을 꺼요':'내가 들어가 있는 채팅방에 메시지가 오면 컴퓨터 오른쪽 아래·휴대폰 상단/잠금화면에 알림';
-    b.classList.toggle('hide',Store.kind!=='supabase');p.classList.toggle('hide',!on);$('#pubNotif').checked=Push.pubPref();
+    b.classList.toggle('hide',Store.kind!=='supabase');p.classList.toggle('hide',!on);$('#notifTest').classList.toggle('hide',!on);$('#pubNotif').checked=Push.pubPref();
+  },
+  // 알림 시험: 서버가 내 아이디로 등록된 모든 기기에 시험 알림을 보냄 → 결과 안내
+  async test(){
+    try{
+      const r=await Push.call({op:'test'});const c=r.codes||[],good=c.filter(x=>x>=200&&x<300).length;
+      if(!r.total)toast('이 아이디로 알림을 켠 기기가 서버에 없어요. ‘🔕 알림 켜기’를 다시 눌러 주세요',5000);
+      else if(good===r.total)toast(`🔔 기기 ${r.total}대에 시험 알림을 보냈어요. 안 뜨면 그 기기의 알림 설정(윈도우: 설정 → 시스템 → 알림 → Chrome / 아이폰: 설정 → 알림 → 이 앱)을 확인해 주세요`,7000);
+      else toast(`시험 알림: ${r.total}대 중 ${good}대 성공 (결과 ${c.join(', ')}) — 실패한 기기는 알림을 껐다가 다시 켜 주세요`,7000);
+    }catch(e){toast('시험 알림을 보내지 못했어요: '+(e.message||e),5000);}
   },
 };
 const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
@@ -3744,6 +3753,7 @@ $('#attIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.val
 $('#dmStart').addEventListener('click',startDm);
 $('#openMake').addEventListener('click',makeOpen);
 $('#notifBtn').addEventListener('click',async()=>{if(await Push.on())await Push.disable();else await Push.enable();});
+$('#notifTest').addEventListener('click',()=>Push.test());
 $('#pubNotif').addEventListener('change',async e=>{try{localStorage.setItem('scoreflip-push-pub',e.target.checked?'1':'0');}catch(x){}
   try{const s=await Push.sub();if(s)await Push.save(s);toast(e.target.checked?'전체 채팅방 알림도 받아요':'전체 채팅방 알림은 안 받아요',1800);}catch(x){toast('바꾸지 못했어요',2000);}});
 $('#kpop').addEventListener('click',e=>{const k=$('#kpop');k.classList.add('hide');if(e.target.closest('.kc'))return;if(Auth.id)openChatRoom(k.dataset.room);});
@@ -3812,7 +3822,21 @@ window.addEventListener('drop',e=>{
 
 syncUI();buildBeatDots();applyView();applyRot();applyNextBtn();updateCreatedUI();updateStatus();requestAnimationFrame(tick);
 // 오프라인: 직접 호스팅한 사이트(https·localhost)에서만 서비스 워커를 켠다 (claude.ai 게시본·파일로 열기는 제외)
-if('serviceWorker' in navigator&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(e=>console.warn('오프라인 준비 실패',e));
+if('serviceWorker' in navigator&&!window.claude&&/^https?:$/.test(location.protocol)){
+  const hadSW=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    // 오래 열어 둔 창도 새 버전을 받게: 화면에 돌아올 때마다 새 버전 확인
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
+  }).catch(e=>console.warn('오프라인 준비 실패',e));
+  // 새 버전이 들어오면: 하던 게 없으면(재생·편집·저장 안 한 변경 없음) 바로 새로고침, 아니면 안내
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadSW||swReloaded)return;
+    const busy=S.playing||Cur.dirty||!$('#maker').classList.contains('hide')||!$('#chat').classList.contains('hide');
+    if(!busy){swReloaded=true;location.reload();}
+    else toast('사이트가 새 버전으로 바뀌었어요. 하던 걸 저장한 뒤 새로고침해 주세요',6000);
+  });
+}
 window.addEventListener('offline',()=>toast('인터넷이 끊겼어요. 악보 보기·메트로놈·연습은 그대로 되고, 저장·채팅은 다시 연결되면 돼요',5000));
 window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요',1800);if(!$('#empty').classList.contains('hide'))renderSaved();});
 // 이 기기에서 전에 로그인했으면 그 아이디로 (계정이 아직 있는지 확인)
