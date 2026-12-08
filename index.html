@@ -3818,15 +3818,19 @@ const mkPush=()=>{MK.hist.push(JSON.stringify(MK.sf));if(MK.hist.length>100)MK.h
 const mkDur=fine=>MK.dot&&MK.d>=(fine?1:2)&&MK.d<=8?MK.d*1.5:MK.d;   // 넓힌 마디는 점16분(1.5칸)도
 function mkAudition(n){ensureAudio();if(!ac)return;const out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);playNote(MK.sf.inst,n,ac.currentTime+.01,.35,out,false);if(MK.sf.inst==='drum')kitFlash(drumKey(n));}
 function mkPlace(h){
-  const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,fine=sfFine(ms),d=mkDur(fine),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
+  const sf=MK.sf,ms=sf.measures[h.mi],slots=sf.beats*4,fine=sfFine(ms),voice=n=>sf.inst==='drum'?(sfDrumAt(n.p).foot?1:0):0;
+  // 길이: 이미 있는 음표를 오픈·클로즈·림샷 등으로 바꿀 땐 그 음표 길이 그대로, 마디 끝에 안 들어가면 남은 칸만큼으로 줄여서 넣음 (예전엔 거절)
+  let d=mkDur(fine);
+  const old=!MK.erase&&!MK.rest?ms.notes.find(n=>n.t===h.t&&n.p===h.p):null;
+  if(old&&(!!old.x!==(sf.inst==='drum'&&!!MK.rim)||(old.hh||null)!==(sf.inst==='drum'&&!MK.rim&&h.p===-1?MK.hh||null:null)))d=old.d;
+  if(!MK.erase&&h.t+d>slots)d=slots-h.t;
   if(!MK.erase&&!fine&&d%1){MK.sel=h.mi;mkTools();mkOverlay();toast('32분음표는 넓힌 마디에만 넣을 수 있어요 — 이 마디를 고른 채 ↔ 마디 넓게를 누르세요',3200);return;}
   MK.sel=h.mi;mkPush();
   if(MK.erase){
     const c=ms.notes.filter(n=>h.t>=n.t&&h.t<n.t+n.d);
     if(!c.length){MK.hist.pop();mkRender();mkTools();return;}
     const pick=c.reduce((a,b)=>Math.abs((a.p??4)-h.p)<=Math.abs((b.p??4)-h.p)?a:b);ms.notes.splice(ms.notes.indexOf(pick),1);
-  }else if(h.t+d>slots){MK.hist.pop();toast(`이 마디에 안 들어가요 — 이 자리부터 16분음표 ${slots-h.t}칸 남았어요`,2400);return;}
-  else if(MK.rest){ms.notes=ms.notes.filter(n=>n.t!==h.t);ms.notes.push({t:h.t,d,p:null});}
+  }else if(MK.rest){ms.notes=ms.notes.filter(n=>n.t!==h.t);ms.notes.push({t:h.t,d,p:null});}
   else{
     const rim=sf.inst==='drum'&&!!MK.rim,hh=sf.inst==='drum'&&!rim&&h.p===-1?MK.hh||null:null,same=ms.notes.find(n=>n.t===h.t&&n.p===h.p);
     if(same)ms.notes.splice(ms.notes.indexOf(same),1);
