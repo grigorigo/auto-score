@@ -528,6 +528,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="mkRim" title="림샷: 켜고 누르면 스네어 자리에 × 머리(림샷)">× 림샷</button>
     <button class="btn mkhh" data-hh="o" title="오픈 하이햇: 켜고 누르면 하이햇 위에 o 표시">o 오픈 HH</button>
     <button class="btn mkhh" data-hh="c" title="클로즈 하이햇: 켜고 누르면 하이햇 위에 + 표시">+ 클로즈 HH</button>
+    <button class="btn mkhh" data-hh="h" title="하프 오픈 하이햇: 켜고 누르면 하이햇 위에 ø 표시 (반쯤 열고 '츠—')">ø 하프 HH</button>
     <span class="mkacc"><button class="btn" id="mkSharp" title="올림표">♯</button><button class="btn" id="mkFlat" title="내림표">♭</button></span>
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
@@ -847,11 +848,17 @@ function analyzeImage(data,w,h,opts){
       const ctrDark=Dr(cx,cy)||Dr(cx+.5,cy)||Dr(cx,cy+.5)||Dr(cx+.5,cy+.5);
       if(!ctrDark){let n=0;for(let a=0;a<12;a++){const t=a*Math.PI/6,u=cx+Math.cos(t)*(bw/2-0.6),v=cy+Math.sin(t)*(bh/2-0.6);
           if(Dr(u,v)||Dr(u+Math.sign(Math.cos(t))*-1,v)||Dr(u,v-Math.sign(Math.sin(t))))n++;}
-        return n>=8?{k:'o',cx}:null;}
+        return n>=8?{k:'o',cx,b:[ca,ta,cb,tb]}:null;}
+      // 하프 오픈(ø): 동그라미 둘레 + 가운데를 지나는 빗금 (오른쪽 위·왼쪽 아래 귀퉁이 쪽으로 삐져나옴)
+      {const hw=Math.min(bw,bh)/2;let n=0;
+        for(let a=0;a<12;a++){const t=a*Math.PI/6;let hit=false;for(let f=.4;f<=.95&&!hit;f+=.08)hit=Dr(cx+Math.cos(t)*hw*f,cy+Math.sin(t)*hw*f);if(hit)n++;}
+        const q=hw*.8,e=hw*.62,diag=Dr(cx+q*.71,cy-q*.71)||Dr(cx+e,cy-e),diag2=Dr(cx-q*.71,cy+q*.71)||Dr(cx-e,cy+e);
+        const anti=(Dr(cx-e,cy-e)?1:0)+(Dr(cx+e,cy+e)?1:0);
+        if(n>=11&&diag&&diag2&&!anti)return {k:'h',cx,b:[ca,ta,cb,tb]};}
       // 십자: 가운데를 지나는 가로·세로 획이 길고, 네 귀퉁이는 비었다
       let hr=0,vr=0;for(let x=ca;x<=cb;x++)hr+=Dr(x,cy)||Dr(x,cy+.5)||Dr(x,cy-.5)?1:0;for(let yy=ta;yy<=tb;yy++)vr+=Dr(cx,yy)||Dr(cx+.5,yy)||Dr(cx-.5,yy)?1:0;
       const cn=[[ca,ta],[cb,ta],[ca,tb],[cb,tb]].filter(([u,v])=>D(u,v)).length;
-      return hr>=0.8*bw&&vr>=0.8*bh&&cn===0?{k:'c',cx}:null;
+      return hr>=0.8*bw&&vr>=0.8*bh&&cn===0?{k:'c',cx,b:[ca,ta,cb,tb]}:null;
     };
     const out=[];
     for(let i=0;i<pts.length-1;i++){
@@ -861,7 +868,7 @@ function analyzeImage(data,w,h,opts){
         else cols.push({xs:[o.x],ns:[o.k?{p:o.p,x:1}:{p:o.p}]});}
       const m={A:Math.round(A),B:Math.round(B),cols:cols.map(c=>{const x=Math.round(c.xs.reduce((a,b)=>a+b,0)/c.xs.length),ns=c.ns.sort((a,b)=>a.p-b.p),o={x,ns};
         const d=stemDur(x,yOf(ns[0].p),yOf(ns[ns.length-1].p));if(d)o.d=d;if(ns.some(n=>!n.x&&hasDot(x,n.p)))o.dot=1;
-        const hn=ns.find(n=>n.x&&n.p===-1);if(hn){const mk=hhMarkAt(x,yOf(ns[0].p));if(mk){hn.hh=mk.k;o.hx=mk.cx;}}return o;})};
+        const hn=ns.find(n=>n.x&&n.p===-1);if(hn){const mk=hhMarkAt(x,yOf(ns[0].p));if(mk){hn.hh=mk.k;o.hx=mk.cx;o.hm=mk.b;}}return o;})};
       // 촘촘한 16분에선 옆 음표의 표시를 볼 수 있음 → 표시에 가장 가까운 하이햇 묶음만 가짐
       for(const c of m.cols)if(c.hx!=null){if(m.cols.some(o=>o!==c&&o.ns.some(n=>n.x&&n.p===-1)&&Math.abs(o.x-c.hx)<Math.abs(c.x-c.hx)))c.ns.forEach(n=>delete n.hh);delete c.hx;}
       // 쉼표: 오선 안쪽에 머리·기둥이 아닌 덩어리 → 음 없는 칸으로 넣어 박 위치를 잡는 기준점으로 씀
@@ -1002,9 +1009,125 @@ function analyzeImage(data,w,h,opts){
     const staves=S0.map(st=>({top:st.top,bottom:st.bottom,drum:!!st.drum}));
     // 드럼 음표: 드럼 단마다(1절·2절) 마디별 '같은 순간에 치는 음표 묶음'
     const dn=drumIdx.length?S.map(st=>readNotes(st,pts,rep)):undefined;
-    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',staves,...(lanes?{lanes}:{}),...(dn?{dn}:{})});
+    // 드럼 단 위 글자 지시("Half Open H.H →" 등) — 글꼴로 그린 글자와 모양을 비교해 읽음 (opts.mk = 캔버스 만들기가 있어야)
+    const fd=dn&&opts&&opts.mk?findDirectives(S[0],x0,x1,opts.mk):{dirs:[],boxes:[]},dirs=fd.dirs;
+    // 글자 줄 속 o(Open의 O 등)를 하이햇 열림 표시로 잘못 본 것 지우기
+    if(dn)for(const L of dn)for(const m of L)for(const c of m.cols){if(c.hm&&fd.boxes.some(b=>{const u=(c.hm[0]+c.hm[2])/2,v=(c.hm[1]+c.hm[3])/2,e=0.25*sp;return u>=b[0]-e&&u<=b[2]+e&&v>=b[1]-e&&v<=b[3]+e;}))c.ns.forEach(n=>{if(n.hh==='o'||n.hh==='c')delete n.hh;});delete c.hm;}
+    systems.push({x0,x1,top:S[0].top,bottom:S[S.length-1].bottom,sp,points:pts,nStaves:S.length,rep,brk:brkRanges,kind:drumIdx.length?'drum':'other',staves,...(lanes?{lanes}:{}),...(dn?{dn}:{}),...(dirs.length?{dirs}:{})});
   }
-  return {systems,staves:staves.length,thr};
+  // 글자 지시를 음표에 적용: 지시 자리부터 같은 종류의 다음 지시(또는 점선 끝)까지 — 다음 줄·다음 쪽으로도 이어짐(opts.dmode로 넘겨받음)
+  const dmode={...((opts&&opts.dmode)||{})};
+  for(const sy of systems){
+    if(!sy.dn)continue;
+    const ev=[];for(const d of sy.dirs||[]){ev.push({x:d.x-0.6*sy.sp,f:DIR_FAM[d.k],k:d.k});if(d.end!=null)ev.push({x:d.end,f:DIR_FAM[d.k],k:null});}
+    ev.sort((a,b)=>a.x-b.x);
+    const cols=sy.dn.flatMap(L=>L.flatMap(m=>m.cols||[])).sort((a,b)=>a.x-b.x);
+    let e=0;const cur=dmode;
+    // 같은 x의 여러 단(1절·2절)은 같은 지시를 받음
+    for(const c of cols){while(e<ev.length&&ev[e].x<=c.x){const v=ev[e++];if(v.f==='all'){delete cur.hh;delete cur.sn;}else if(v.k&&DIR_SET[v.k])cur[v.f]=v.k;else delete cur[v.f];}
+      dirApply(c,cur);}
+    while(e<ev.length){const v=ev[e++];if(v.f==='all'){delete cur.hh;delete cur.sn;}else if(v.k&&DIR_SET[v.k])cur[v.f]=v.k;else delete cur[v.f];}
+  }
+  return {systems,staves:staves.length,thr,dmode};
+
+  // ---- 글자 지시 찾기: 단 위 띠에서 서로 떨어진 작은 덩어리(글자)를 줄·단어로 묶고, 뒤 화살표(→)·점선(- - -)도 봄 ----
+  function findDirectives(st,x0,x1,mk){
+    const sp=st.sp,si=staves.indexOf(st),prev=si>0?staves[si-1]:null;
+    const yT=Math.max(0,Math.round(Math.max(st.top-8*sp,prev?prev.bottom+0.5*sp:0))),yB=Math.round(st.top-0.4*sp);
+    const xa=Math.max(0,Math.round(x0-2*sp)),xb=Math.min(w-1,Math.round(x1+sp)),BW=xb-xa+1,BH=yB-yT+1;
+    if(BH<sp*1.2||BW<sp*4)return {dirs:[],boxes:[]};
+    const lab=new Int32Array(BW*BH),comps=[];
+    for(let y0=0;y0<BH;y0++)for(let x=0;x<BW;x++){
+      if(lab[y0*BW+x]||!D(xa+x,yT+y0))continue;
+      const id=comps.length+1,c={id,x0:x,x1:x,y0,y1:y0,n:0,edge:false},q=[y0*BW+x];lab[q[0]]=id;
+      while(q.length){const i=q.pop(),cy=(i/BW)|0,cx=i-cy*BW;c.n++;
+        if(cx<c.x0)c.x0=cx;if(cx>c.x1)c.x1=cx;if(cy<c.y0)c.y0=cy;if(cy>c.y1)c.y1=cy;if(cy===0||cy===BH-1||cx===0||cx===BW-1)c.edge=true;
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=cx+dx,ny=cy+dy;if(nx<0||ny<0||nx>=BW||ny>=BH)continue;const j=ny*BW+nx;if(!lab[j]&&D(xa+nx,yT+ny)){lab[j]=id;q.push(j);}}
+        if(c.n>BW*BH*0.2)break;}
+      comps.push(c);
+    }
+    // 띠 위·아래 끝에 닿은 것(기둥·빔·윗단 음표)과 너무 큰 것은 글자가 아님
+    const gl=comps.filter(c=>!c.edge&&c.n>=3).map(c=>({...c,cw:c.x1-c.x0+1,ch:c.y1-c.y0+1})).filter(c=>c.ch<=2.6*sp&&c.cw<=12*sp);
+    gl.sort((a,b)=>a.x0-b.x0);
+    const out=[],boxes=[],used=new Set();
+    for(const g of gl){
+      if(used.has(g)||g.ch<0.45*sp)continue;
+      // 이 글자와 같은 줄(세로로 겹침)에 있는 것을 오른쪽으로 이어 붙임
+      const line=[g];used.add(g);let H=g.ch,right=g.x1;
+      for(const o of gl){if(used.has(o)||o.x0<g.x0)continue;
+        const last=line[line.length-1],ov=Math.min(last.y1,o.y1)-Math.max(last.y0,o.y0),capH=Math.max(H,0.6*sp);
+        if(o.x0-right>1.0*capH)continue;
+        if(ov<-0.15*capH&&!(o.ch<0.3*capH))continue;   // 점(.)은 아래쪽에 붙음
+        if(Math.min(...line.map(l=>l.y0))-o.y1>0.3*capH||o.y0-Math.max(...line.map(l=>l.y1))>0.3*capH)continue;
+        line.push(o);used.add(o);right=Math.max(right,o.x1);if(o.ch<=2*sp)H=Math.max(H,Math.min(o.ch,1.8*sp));}
+      const capH=Math.max(...line.map(l=>l.ch));
+      const isArrow=c=>c.cw>=0.9*capH&&c.ch<=0.75*capH&&c.cw>=1.6*c.ch;
+      const isAccent=c=>{if(c.cw<0.4*capH||c.cw>1.3*capH||c.ch<0.35*capH)return false;
+        const L=[],R=[];for(let y=c.y0;y<=c.y1;y++){let l=0,r=0;for(let x=c.x0;x<=c.x0+Math.max(1,c.cw*.2);x++)l|=lab[y*BW+x]===c.id;for(let x=c.x1-Math.max(1,c.cw*.2);x<=c.x1;x++)r|=lab[y*BW+x]===c.id;if(l)L.push(y);if(r)R.push(y);}
+        const mid=(c.y0+c.y1)/2,lt=L.some(y=>y<mid-c.ch*.25),lb=L.some(y=>y>mid+c.ch*.25),lm=L.some(y=>Math.abs(y-mid)<c.ch*.12),rm=R.some(y=>Math.abs(y-mid)<c.ch*.2),rx=R.some(y=>Math.abs(y-mid)>c.ch*.35);
+        return lt&&lb&&!lm&&rm&&!rx;};
+      let txt=line.filter(c=>!isArrow(c));const arrow=line.length!==txt.length;
+      while(txt.length&&isAccent(txt[0]))txt.shift();
+      if(txt.length<3)continue;
+      // 점선 늘임줄(- - -): 글자 뒤 같은 높이의 짧은 가로 조각들 → 끝 x
+      const tx1=Math.max(...txt.map(c=>c.x1));let end=null;
+      {const ym=(Math.min(...txt.map(c=>c.y0))+Math.max(...txt.map(c=>c.y1)))/2;let rx=tx1,n=0;
+        for(const o of gl){if(o.x0<=rx||o.x0-rx>2.2*capH)continue;if(o.ch<=0.35*capH&&o.cw<=1.8*capH&&Math.abs((o.y0+o.y1)/2-ym)<0.7*capH){rx=o.x1;n++;}}
+        if(n>=2)end=xa+rx;}
+      const X0=Math.min(...txt.map(c=>c.x0)),Y0=Math.min(...txt.map(c=>c.y0)),X1=tx1,Y1=Math.max(...txt.map(c=>c.y1)),cw=X1-X0+1,ch=Y1-Y0+1;
+      boxes.push([xa+X0,yT+Y0,xa+X1,yT+Y1]);
+      const ids=new Set(txt.map(c=>c.id)),bits=new Uint8Array(cw*ch);
+      for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)bits[y*cw+x]=ids.has(lab[(Y0+y)*BW+X0+x])?1:0;
+      const r=readDirective(bits,cw,ch,mk);
+      if(opts.dbg)opts.dbg.push({x:xa+X0,y:yT+Y0,cw,ch,n:txt.length,arrow,r:r&&r.k,best:DIR_LAST,bits});
+      if(r)out.push({x:xa+X0,k:r.k,s:+r.s.toFixed(2),...(arrow?{arrow:1}:{}),...(end!=null?{end}:{})});
+    }
+    return {dirs:out,boxes};
+  }
+}
+// 글자 지시 종류: hh=하이햇 치는 법, sn=스네어 치는 법, all=원래대로
+const DIR_FAM={halfopen:'hh',open:'hh',close:'hh',xstick:'sn',snare:'sn',normal:'all'};
+const DIR_SET={halfopen:1,open:1,xstick:1};   // 이 지시는 상태를 켬, 나머지(close·snare·normal)는 끔
+const DIR_TXT=[['halfopen','Half Open H.H'],['halfopen','Half Open HH'],['halfopen','Half Open'],['halfopen','Half-Open H.H'],['halfopen','half open'],['halfopen','1/2 Open'],
+  ['open','Open H.H'],['open','Open HH'],['open','Open'],['close','Close H.H'],['close','Closed H.H'],['close','Close HH'],['close','Close'],['close','Closed'],
+  ['xstick','Cross Stick'],['xstick','X-Stick'],['xstick','Rim Click'],['snare','Snare'],['normal','Normal'],['normal','Ord.'],
+  // 비슷하게 생긴 다른 글자(읽어도 아무것도 안 함) — 엉뚱한 글자를 지시로 착각하지 않게 함께 비교
+  ['', 'Intro'],['','Verse'],['','Chorus'],['','Bridge'],['','Fill'],['','Outro'],['','Solo'],['','Interlude'],['','Ride'],['','Crash'],['','Swing'],['','Tom'],['','Hi-Hat'],['','Fill in'],['','Pre Chorus'],['','Ending'],['','rit.'],['','Fine'],['','Coda'],['','D.S.'],['','Ad lib.']];
+const DIR_TPL=new Map();let DIR_LAST=null;
+// 글자 덩어리(bits)를 글꼴로 그린 후보 글자들과 비교 → 가장 비슷한 것 (모양 겹침 + 가로세로 비율)
+function readDirective(bits,cw,ch,mk){
+  const H=24,W=Math.max(8,Math.min(400,Math.round(cw*H/ch)));
+  const norm=(src,sw,sh)=>{const o=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const ya=Math.floor(y*sh/H),yb=Math.max(ya+1,Math.floor((y+1)*sh/H)),xa=Math.floor(x*sw/W),xb=Math.max(xa+1,Math.floor((x+1)*sw/W));let c=0,n=0;
+      for(let yy=ya;yy<yb;yy++)for(let xx=xa;xx<xb;xx++){n++;c+=src[yy*sw+xx];}o[y*W+x]=c/n>=0.3?1:0;}return o;};
+  const dil=a=>{const o=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(a[y*W+x])for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const u=x+dx,v=y+dy;if(u>=0&&v>=0&&u<W&&v<H)o[v*W+u]=1;}return o;};
+  const A=norm(bits,cw,ch),Ad=dil(A);let nA=0;for(const v of A)nA+=v;if(!nA)return null;
+  const ra=cw/ch;let best=null,bestOther=0;
+  for(const [k,s] of DIR_TXT)for(const font of ['serif','sans-serif','italic serif','bold serif']){
+    const key=s+'|'+font;let t=DIR_TPL.get(key);
+    if(t===undefined){t=null;try{const c=mk(Math.max(64,s.length*48),96),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+        g.font=font.replace(/(serif|sans-serif)$/,'60px $1');g.textBaseline='middle';g.fillText(s,8,48);
+        const d=g.getImageData(0,0,c.width,c.height).data;let x0=1e9,x1=-1,y0=1e9,y1=-1;
+        for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4]<128){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+        if(x1>x0){const tw=x1-x0+1,th=y1-y0+1,b=new Uint8Array(tw*th);for(let y=0;y<th;y++)for(let x=0;x<tw;x++)b[y*tw+x]=d[((y0+y)*c.width+x0+x)*4]<128?1:0;t={b,tw,th};}}catch(e){t=null;}
+      DIR_TPL.set(key,t);}
+    if(!t)continue;
+    const rb=t.tw/t.th,pen=Math.min(ra,rb)/Math.max(ra,rb);if(pen<0.7)continue;
+    const B=norm(t.b,t.tw,t.th),Bd=dil(B);let nB=0,hitA=0,hitB=0;
+    for(let i=0;i<W*H;i++){nB+=B[i];if(A[i]&&Bd[i])hitA++;if(B[i]&&Ad[i])hitB++;}
+    const sc=(hitA+hitB)/(nA+nB)*Math.pow(pen,1.5);
+    if(!best||sc>best.s){if(best&&best.k!==k)bestOther=Math.max(bestOther,best.s);best={k,s:sc,str:s};}else if(k!==best.k)bestOther=Math.max(bestOther,sc);
+  }
+  DIR_LAST=best&&{str:best.str,s:+best.s.toFixed(3),o:+bestOther.toFixed(3)};
+  // 충분히 닮았고, 다른 종류 후보보다 확실히 나을 때만
+  return best&&best.k&&best.s>=0.8&&best.s-bestOther>=0.03?best:null;
+}
+// 지시 상태에 따라 음표 묶음의 하이햇·스네어 치는 법을 바꿈 (그림에 o/+ 같은 표시가 직접 있으면 그게 우선)
+function dirApply(c,cur){
+  for(const n of c.ns){
+    if(n.p===-1&&n.x&&!n.hh){if(cur.hh==='halfopen')n.hh='h';else if(cur.hh==='open')n.hh='o';}
+    if(n.p===3&&!n.x&&cur.sn==='xstick')n.x=1;
+  }
 }
 
 /* 읽은 드럼 음표 묶음(cols)의 가로 위치 → 마디 안 16분 칸(t).
@@ -1237,7 +1360,7 @@ const SF_DRUM=[
   {k:'floor',name:'플로어 탐',p:5},{k:'kick',name:'베이스 드럼',p:7,foot:1},{k:'hhpedal',name:'하이햇 페달',p:9,x:1,foot:1}];
 const sfDrumAt=p=>SF_DRUM.reduce((a,b)=>Math.abs(b.p-p)<Math.abs(a.p-p)?b:a);
 // 친 악기(가상 드럼 data-k) → 악보 음표 자리
-const KEY_NOTE={kick:{p:7},snare:{p:3},rim:{p:3,x:1},hihat:{p:-1},hhopen:{p:-1,hh:'o'},hhpedal:{p:9},crash:{p:-2},ride:{p:0},tom1:{p:1},tom2:{p:2},floor:{p:5}};
+const KEY_NOTE={kick:{p:7},snare:{p:3},rim:{p:3,x:1},hihat:{p:-1},hhopen:{p:-1,hh:'o'},hhhalf:{p:-1,hh:'h'},hhpedal:{p:9},crash:{p:-2},ride:{p:0},tom1:{p:1},tom2:{p:2},floor:{p:5}};
 // 전자 드럼 MIDI 음 번호(General MIDI 드럼 + 롤랜드 등 흔한 추가 번호) → 악기
 const MIDI_DRUM={35:'kick',36:'kick',37:'rim',38:'snare',39:'snare',40:'snare',41:'floor',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',
   42:'hihat',22:'hihat',44:'hhpedal',46:'hhopen',26:'hhopen',49:'crash',57:'crash',52:'crash',55:'crash',51:'ride',59:'ride',53:'ride',58:'floor'};
@@ -1251,7 +1374,7 @@ function hitSlot(pos,slots,start,fineAt){
   return {mi,t};
 }
 // 음표 하나 → 칠 악기 이름. 스네어 자리에 × 머리(n.x)면 림샷
-const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k==='hihat'&&n.hh==='o'?'hhopen':d.k;};
+const drumKey=n=>{const d=sfDrumAt(n.p);return n.x&&d.k==='snare'?'rim':d.k==='hihat'&&n.hh==='o'?'hhopen':d.k==='hihat'&&n.hh==='h'?'hhhalf':d.k;};
 const sfBase=d=>d>=16?16:d>=8?8:d>=4?4:d>=2?2:d>=1?1:.5;   // 점을 뺀 기본 길이 (16분 단위, 0.5 = 32분)
 const sfDotted=d=>d===1.5||d===3||d===6||d===12;
 const sfFine=m=>(+(m&&m.w)||1)>=1.5;   // 넓힌 마디(1.5배 이상)는 32분 칸까지
@@ -1359,7 +1482,8 @@ function sfDrawNotes(g,notes,o){
     if(cur)chains.push(cur);
     // 하이햇 열림(o)·닫힘(+) 표시: 기둥(빔) 끝 위
     const hhMark=(q,yTip)=>{const n=q.ns.find(n=>n.hh);if(!n)return;const y=yTip-sp*.95;
-      if(n.hh==='o'){g.lineWidth=Math.max(2,sp*.14);g.beginPath();g.arc(q.x,y,sp*.32,0,Math.PI*2);g.stroke();}
+      if(n.hh==='o'||n.hh==='h'){g.lineWidth=Math.max(2,sp*.14);g.beginPath();g.arc(q.x,y,sp*.32,0,Math.PI*2);g.stroke();   // 하프 오픈 = 동그라미에 빗금(ø)
+        if(n.hh==='h'){g.beginPath();g.moveTo(q.x-sp*.45,y+sp*.45);g.lineTo(q.x+sp*.45,y-sp*.45);g.stroke();}}
       else{const L=sp*.42,t=Math.max(2,sp*.14);g.fillRect(q.x-L,y-t/2,2*L,t);g.fillRect(q.x-t/2,y-L,t,2*L);}};
     for(const ch of chains){
       const up=dirOf(ch),sx=q=>up?q.x+sp*.55:q.x-sp*.55,tipOf=q=>up?yOf(q.minP)-sp*3.5:yOf(q.maxP)+sp*3.5;
@@ -1495,15 +1619,18 @@ function loadImage(f){
   });
 }
 // pre: 사이트에서 만든 악보처럼 줄·마디 위치를 이미 아는 경우 쪽별 systems 목록 (그림 인식을 건너뜀)
+const txtCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};   // 글자 지시 읽기용 (글꼴로 후보 글자를 그려 비교)
 const DNC=new Map();   // 사진 악보에서 읽은 드럼 음표 → 16분 칸 계산 결과 캐시 (readMeasure)
 async function setPages(canvases,pre){
   stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();
+  let dmode={};   // 글자 지시(Half Open 등)는 다음 쪽으로 이어짐
   for(let i=0;i<canvases.length;i++){
     $('#busy').textContent=`악보 인식 중… (${i+1}/${canvases.length})`;
     await new Promise(r=>setTimeout(r,0));
     const c=canvases[i];
-    const res=pre?{systems:pre[i]||[]}:analyzeImage(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    const res=pre?{systems:pre[i]||[]}:analyzeImage(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,c.width,c.height,{mk:txtCanvas,dmode});
+    if(res.dmode)dmode=res.dmode;
     const el=document.createElement('div');el.className='page';el.dataset.i=i;
     const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',`0 0 ${c.width} ${c.height}`);svg.setAttribute('preserveAspectRatio','none');
     const chips=document.createElement('div');chips.className='chips';
@@ -2635,6 +2762,8 @@ function applyState(st){
       const fresh=S.systems,ns=JSON.parse(JSON.stringify(st.systems));
       // 드럼 음표 읽기 전에 저장한 악보: 방금 인식한 같은 줄(같은 쪽·비슷한 높이·같은 마디 수)의 음표를 붙여 줌
       for(const sy of ns)if(!sy.dn){const f=fresh.find(o=>o.dn&&o.page===sy.page&&Math.abs(o.top-sy.top)<(sy.sp||10)*2&&o.points.length===sy.points.length);if(f)sy.dn=f.dn;}
+      // 글자 지시(Half Open 등)를 읽기 전에 저장한 악보: 방금 읽은 음표(지시 적용됨)로 바꿈 — 마디선을 고쳤어도 dnLane이 x로 다시 나눔
+        else{const f=fresh.find(o=>o.dn&&o.dirs&&o.page===sy.page&&Math.abs(o.top-sy.top)<(sy.sp||10)*2);if(f){sy.dn=f.dn;sy.dirs=f.dirs;}}
       S.systems=ns;S.pos=0;DNC.clear();rebuild();applyView();}
     if(st.beats){S.beats=st.beats;bs.value=S.beats;buildBeatDots();}
     if(st.bpm)setBpm(st.bpm,true);
@@ -3425,6 +3554,12 @@ function sampleHit(k,t,out,nodes){
 function drumHit(k,t,out,keep){
   if(!ac)return [];out=out||sndOut();const nodes=[];
   loadSamples();
+  // 하프 오픈 하이햇: 오픈 음원(없으면 잡음)을 작게, '츠—' 하고 0.3초쯤에 줄어듦. 다음 하이햇에 끊김
+  if(k==='hhhalf'){hhChoke(t);const b=SMP.buf.hhopen,g=ac.createGain(),s=ac.createBufferSource();
+    g.gain.setValueAtTime(b?(SMP.lvl.hhopen||.5)*.85:.3,t);g.gain.setTargetAtTime(0.0001,t+.09,.09);
+    if(b)s.buffer=b;else{s.buffer=noiseB();const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=6500;s.connect(f).connect(g);}
+    if(b)s.connect(g);g.connect(out);s.start(t);s.stop(t+.7);nodes.push(s);HH.open={g,t};
+    if(keep)keepNodes(nodes,t);return nodes;}
   if(sampleHit(k,t,out,nodes)){if(keep)keepNodes(nodes,t);return nodes;}
   const env=(peak,dec)=>{const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+dec);g.connect(out);return g;};
   const tone=(type,f0,f1,dur,peak,dec)=>{const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
@@ -3618,7 +3753,7 @@ $('#pnMidi').addEventListener('click',midiConnect);
 
 // ---------- 가상 드럼 ----------
 const Kit={on:false,key:''};
-function kitFlash(k){const el=document.querySelector(`#kitSvg .pc[data-k="${k}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),140);}
+function kitFlash(k){if(k==='hhhalf'){kitFlash('hihat');kitFlash('hhopen');return;}const el=document.querySelector(`#kitSvg .pc[data-k="${k}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),140);}
 function kitTick(){
   if(!Kit.on||!playsDrum())return;
   if(!(S.playing||(synced()&&M.playing())))return;
@@ -3669,7 +3804,7 @@ function mkOverlay(){
   if(MK.rest){g.fillRect(x-sp*.6,h.m.top+sp*1.5,sp*1.2,sp);}
   else{g.beginPath();g.ellipse(x,y,sp*.62,sp*.44,-.35,0,Math.PI*2);g.fill();}
   g.font='bold 26px "Noto Sans KR",sans-serif';g.fillStyle='rgba(42,28,6,.9)';
-  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?(MK.rim?'림샷':MK.hh==='o'?'오픈 하이햇':MK.hh==='c'?'클로즈 하이햇':sfDrumAt(h.p).name):sfPitchName(MK.sf.inst,h.p,MK.acc);
+  const label=MK.erase?'지우기':MK.rest?'쉼표':MK.sf.inst==='drum'?(MK.rim?'림샷':MK.hh==='o'?'오픈 하이햇':MK.hh==='c'?'클로즈 하이햇':MK.hh==='h'?'하프 오픈 하이햇':sfDrumAt(h.p).name):sfPitchName(MK.sf.inst,h.p,MK.acc);
   const tw=g.measureText(label).width;g.fillStyle='rgba(255,236,200,.95)';g.fillRect(x+sp,y-sp*1.4,tw+16,sp*1.6);g.fillStyle='#2a1c06';g.fillText(label,x+sp+8,y-sp*.15);
 }
 function mkHit(e){
@@ -3871,9 +4006,9 @@ async function mkImport(list,one){
   try{
     files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
     const cvs=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))await loadPdf(f,cvs);else cvs.push(await loadImage(f));}
-    const slots=MK.sf.beats*4,got=[],tgt=one?MK.sf.measures[MK.sel]:null,res=tgt&&sfFine(tgt)?2:1;
+    const slots=MK.sf.beats*4,got=[],tgt=one?MK.sf.measures[MK.sel]:null,res=tgt&&sfFine(tgt)?2:1;let dmode={};
     for(let i=0;i<cvs.length;i++){busy.textContent=`사진에서 음표 읽는 중… (${i+1}/${cvs.length})`;await new Promise(r=>setTimeout(r,0));
-      const c=cvs[i],sys=analyzeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height,one?{drum:true}:undefined).systems;
+      const c=cvs[i];let sys=analyzeImage(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height,{mk:txtCanvas,dmode,...(one?{drum:true}:{})});dmode=sys.dmode||dmode;sys=sys.systems;
       got.push(...photoToSF(sys,slots,res));}
     if(!got.length){toast('드럼 줄을 찾지 못했어요. 오선이 반듯하고 또렷하게 나온 드럼 악보 사진으로 다시 해 주세요',4500);return;}
     if(one){
