@@ -474,6 +474,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
         <button class="btn primary" id="makeBtn2">✏️ 악보 만들기</button>
         <button class="btn" id="demoBtn">예제 악보</button>
         <button class="btn" id="demoDrum">드럼 예제</button>
+        <button class="btn hide" id="installBtn">📱 앱 설치</button>
       </div>
       <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하는 것은 금지돼요. 공유 폴더·채팅에 올린 위반 자료는 삭제되고 계정이 정지될 수 있어요.</p>
       <div id="localWarn" class="hide">⚠ 지금은 <b>이 컴퓨터(브라우저)에만</b> 회원·악보가 저장되는 모드예요. 다른 컴퓨터에서도 같은 아이디로 로그인하려면, claude.ai에 로그인한 상태로 <b>claude.ai 게시본 링크</b>를 열고 거기서 가입해 주세요.</div>
@@ -597,6 +598,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <div id="aWhere" class="anote"></div>
       <div id="aMsg" class="amsg"></div>
       <button type="submit" class="btn primary" id="aGo">로그인</button>
+      <button type="button" class="btn hide" id="installBtn2" style="width:100%;margin-top:8px">📱 휴대폰·컴퓨터에 앱으로 설치</button>
       <p class="copyr">⚠ <b>저작권법 위반 금지</b> — 저작권자의 허락 없이 악보·음원을 복제·공유·배포하면 저작권법에 따라 처벌받을 수 있어요. 위반한 악보·메시지는 예고 없이 삭제되고 계정이 정지될 수 있어요.</p>
       <p class="anote">로그인해야 이 사이트를 쓸 수 있어요. 로그인하면 저장한 악보가 내 아이디에 모여서, 같은 사이트를 다른 기기에서 열어도 로그인만 하면 다시 볼 수 있어요. 비밀번호는 암호화해서 보관하지만, 다른 곳에서 쓰는 중요한 비밀번호는 쓰지 마세요. 사이트 관리자는 회원 목록과 저장한 악보를 볼 수 있어요.</p>
     </form>
@@ -2549,7 +2551,7 @@ const ADS=[
   {art:'💬',kick:'채팅',bg:g2('#102a3a','#146a8a'),title:'드러머끼리 이야기해요',text:'전체 채팅방과 1:1 대화에서 악보·음원·PDF를 바로 주고받을 수 있어요.',list:['📎 이미지·PDF·음원 첨부 (20MB까지)','받은 PDF는 「악보로 열기」 한 번에','나쁜 메시지는 🚨 신고'],go:'💬 채팅 열기',fn:()=>$('#chatBtn')?.click()},
   {art:'👑',kick:'PREMIER',bg:g2('#2c1a3d','#6b2ea0'),title:'광고 없이, 더 많이 — 프리미어',text:'직접 만든 악보를 100개 공유하면 결제 없이 프리미어가 돼요.',list:['광고가 나오지 않아요','악보 50개까지 저장','이름 옆 보라색 PREMIER 딱지'],go:'👑 내 등급 보기',fn:()=>openAuth()},
   {art:'💎',kick:'VIP',bg:g2('#3a2e0c','#a07a10'),title:'모든 걸 누리는 VIP',text:'VIP는 광고 없이 악보를 무제한 저장하고, 다른 회원이 저장한 악보까지 열어 볼 수 있어요.',list:['광고 없음 + 무제한 저장','다른 회원 저장 악보 열람','결제는 준비 중 — 지금은 관리자에게 문의'],go:'💎 등급 안내 보기',fn:()=>openAuth()},
-  {art:'📱',kick:'앱 설치',bg:g2('#1c1c1c','#4a4a4a'),title:'인터넷 없어도 열리는 앱',text:'한 번 열어 두면 휴대폰·PC에 앱처럼 설치하고 오프라인에서도 쓸 수 있어요.',list:['크롬: 주소창 오른쪽 설치 아이콘','아이폰 사파리: 공유 → 홈 화면에 추가','전에 본 내 악보는 오프라인에서도 열려요'],go:'알겠어요',fn:()=>{}},
+  {art:'📱',kick:'앱 설치',bg:g2('#1c1c1c','#4a4a4a'),title:'인터넷 없어도 열리는 앱',text:'한 번 열어 두면 휴대폰·PC에 앱처럼 설치하고 오프라인에서도 쓸 수 있어요.',list:['갤럭시: 크롬 ⋮ 또는 삼성 인터넷 ≡ → 홈 화면에 추가','아이폰 사파리: 공유 → 홈 화면에 추가','컴퓨터 크롬: 주소창 오른쪽 설치 아이콘'],go:'앱 설치하기',fn:()=>App.install()},
   {art:'🔄',kick:'화면 돌리기',bg:g2('#2a1a10','#7a3a14'),title:'보면대 위 태블릿도 가로로',text:'세로 버튼 하나로 화면을 90° 돌려요. 태블릿을 눕혀 놓고 큰 악보로 보세요.',list:['세로 → 가로 오른쪽 → 가로 왼쪽','악보를 누르면 그 마디부터 시작','예비박으로 한 마디 먼저 세고 출발'],go:'알겠어요',fn:()=>{}},
 ];
 const Ads={n:0,timer:null,list:[],i:0,t:0,
@@ -3261,7 +3263,7 @@ const Push={
     try{
       const r=await Push.call({op:'test'});const c=r.codes||[],good=c.filter(x=>x>=200&&x<300).length;
       if(!r.total)toast('이 아이디로 알림을 켠 기기가 서버에 없어요. ‘🔕 알림 켜기’를 다시 눌러 주세요',5000);
-      else if(good===r.total)toast(`🔔 기기 ${r.total}대에 시험 알림을 보냈어요. 안 뜨면 그 기기의 알림 설정(윈도우: 설정 → 시스템 → 알림 → Chrome / 아이폰: 설정 → 알림 → 이 앱)을 확인해 주세요`,7000);
+      else if(good===r.total)toast(`🔔 기기 ${r.total}대에 시험 알림을 보냈어요. 안 뜨면 그 기기의 알림 설정(윈도우: 설정 → 시스템 → 알림 → Chrome / 갤럭시: 설정 → 알림 → 앱 알림 → Chrome 또는 이 앱 / 아이폰: 설정 → 알림 → 이 앱)을 확인해 주세요`,7000);
       else toast(`시험 알림: ${r.total}대 중 ${good}대 성공 (결과 ${c.join(', ')}) — 실패한 기기는 알림을 껐다가 다시 켜 주세요`,7000);
     }catch(e){toast('시험 알림을 보내지 못했어요: '+(e.message||e),5000);}
   },
@@ -4261,6 +4263,25 @@ if('serviceWorker' in navigator&&!window.claude&&/^https?:$/.test(location.proto
     else toast('사이트가 새 버전으로 바뀌었어요. 하던 걸 저장한 뒤 새로고침해 주세요',6000);
   });
 }
+// 앱 설치: 갤럭시(안드로이드 크롬·삼성 인터넷)·컴퓨터 크롬은 설치 창을 바로 띄우고, 아이폰은 방법 안내
+const App={evt:null,
+  standalone:()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+  can:()=>!window.claude&&/^https?:$/.test(location.protocol)&&!App.standalone(),
+  show(){const c=App.can();['#installBtn','#installBtn2'].forEach(q=>$(q).classList.toggle('hide',!c));},
+  guide(){const ua=navigator.userAgent;
+    if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))return 'Safari에서 아래 공유 버튼(□↑) → ‘홈 화면에 추가’를 눌러 주세요';
+    if(/SamsungBrowser/.test(ua))return '삼성 인터넷: 주소창의 ⬇ 설치 아이콘을 누르거나, 아래 ≡ 메뉴 → ‘현재 페이지 추가’ → ‘홈 화면’을 눌러 주세요';
+    if(/Android/.test(ua))return '크롬 오른쪽 위 ⋮ 메뉴 → ‘홈 화면에 추가’(또는 ‘앱 설치’) → ‘설치’를 눌러 주세요';
+    return '크롬·엣지 주소창 오른쪽의 설치 아이콘(⊕)을 누르거나, ⋮ 메뉴 → ‘앱 설치’를 눌러 주세요';},
+  async install(){
+    if(App.standalone()){toast('이미 앱으로 열려 있어요',2500);return;}
+    if(App.evt){const e=App.evt;App.evt=null;try{e.prompt();const r=await e.userChoice;if(r&&r.outcome==='accepted')toast('📱 설치하고 있어요. 홈 화면(앱 목록)에서 열 수 있어요',4000);}catch(x){toast(App.guide(),8000);}return;}
+    toast(App.guide(),8000);}};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();App.evt=e;App.show();});
+window.addEventListener('appinstalled',()=>{App.evt=null;toast('📱 앱 설치 완료! 홈 화면에서 열어 보세요',4000);});
+matchMedia('(display-mode: standalone)').addEventListener?.('change',()=>App.show());
+['#installBtn','#installBtn2'].forEach(q=>$(q).addEventListener('click',()=>App.install()));
+App.show();
 window.addEventListener('offline',()=>toast('인터넷이 끊겼어요. 악보 보기·메트로놈·연습은 그대로 되고, 저장·채팅은 다시 연결되면 돼요',5000));
 window.addEventListener('online',()=>{toast('인터넷에 다시 연결됐어요',1800);if(!$('#empty').classList.contains('hide'))renderSaved();});
 // 이 기기에서 전에 로그인했으면 그 아이디로 (계정이 아직 있는지 확인)
