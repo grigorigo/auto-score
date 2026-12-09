@@ -543,7 +543,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 </div>
 <div id="adBox" class="hide" role="dialog" aria-label="광고"><div class="adcard">
   <div class="adbars" id="adBars"></div>
-  <span class="adtag" id="adTag">광고</span><button class="adclose" id="adClose" disabled>30초</button>
+  <span class="adtag" id="adTag">광고</span><button class="adclose" id="adClose" disabled>15초</button>
   <div class="adart" id="adArt"><span id="adEmoji"></span><b id="adKick"></b></div>
   <div class="adbody"><h3 id="adTitle"></h3><p id="adText"></p><ul id="adList"></ul>
     <div class="adbtns"><button class="btn primary" id="adGo"></button><button class="btn" id="adNext">다음 광고 ›</button></div>
@@ -2536,7 +2536,7 @@ const Gr={map:new Map(),async load(){try{for(const a of await Doc.list('accounts
 const madeShares=(all,uid)=>new Set(all.filter(r=>r.owner===uid&&!r.deleted&&r.made&&(r.files||[]).some(f=>/\.sfscore(\.json)?$/i.test(f.name||''))).map(r=>String(r.name||'').trim().toLowerCase())).size;
 // 광고: 새 회원·일반 등급만 (프리미어·VIP·관리자는 없음). 악보를 2개 열 때마다 + 저장할 때마다 한 번
 // 지금은 광고 회사(애드센스 등) 계약이 없어 사이트 자체 홍보 광고를 돌린다 → 나중에 ADS 목록 대신 광고 코드를 넣으면 됨
-const AD_PER=3,AD_SLIDE=10,AD_SKIP=Infinity,AD_EVERY_OPEN=2; // 한 번에 광고 3개 × 10초 = 30초 (건너뛰기 없음)
+const AD_PER=3,AD_SLIDE=5,AD_SKIP=Infinity,AD_EVERY_OPEN=2; // 한 번에 광고 3개 × 5초 = 15초 (건너뛰기 없음)
 const g2=(a,b)=>`linear-gradient(135deg,${a},${b},${a})`;
 const ADS=[
   {art:'✏️',kick:'NEW · 악보 만들기',bg:g2('#3a2a12','#8a5410'),title:'악보, 이제 직접 그려요',text:'종이도 프로그램도 필요 없어요. 오선을 누르기만 하면 악보가 완성돼요.',list:['드럼·높은음자리·낮은음자리 악보 지원','온음표~16분음표, 점음표, 쉼표, ♯♭까지','도돌이표 넣고 ▶ 들어 보기로 바로 확인'],go:'✏️ 악보 만들러 가기',fn:()=>$('#makeBtn').click()},
