@@ -553,7 +553,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <span class="mkacc"><button class="btn" id="mkSharp" title="올림표">♯</button><button class="btn" id="mkFlat" title="내림표">♭</button></span>
     <button class="btn" id="mkErase" title="누른 음표·쉼표 지우기">지우개</button>
     <span class="sep"></span>
-    <button class="btn" id="mkAdd">＋ 마디</button><button class="btn" id="mkDel">－ 마지막 마디</button>
+    <button class="btn" id="mkAdd">＋ 마디</button><button class="btn" id="mkDel">－ 마지막 마디</button><button class="btn danger" id="mkClear" title="모든 마디·음표·도돌이표를 지우고 빈 마디 4개로 (제목·악기·박자·BPM은 그대로) — 두 번 눌러 확인, ↶로 되돌리기">🗑 전체 삭제</button>
     <button class="btn" id="mkWide" title="고른 마디를 넓게 — 넓히면 32분음표 칸이 생겨요 (완성된 악보에도 넓게)">↔ 마디 넓게</button><button class="btn" id="mkNarrow" title="고른 마디를 좁게">→← 좁게</button>
     <label class="btn" id="mkPhoto1Btn" title="고른 마디 하나만 사진(그 마디를 잘라 낸 사진)에서 읽어 넣어요. 넣고 나면 다음 마디가 골라져요">📷 이 마디만 사진으로<input type="file" id="mkPhoto1" accept="image/*,application/pdf,.pdf" hidden></label>
     <button class="btn" id="mkRs" title="고른 마디 앞에 도돌이표 시작">‖: 시작</button><button class="btn" id="mkRe" title="고른 마디 뒤에 도돌이표 끝">:‖ 끝</button>
@@ -4150,6 +4150,13 @@ $('#mkAdd').addEventListener('click',()=>{mkPush();MK.sf.measures.push({notes:[]
 $('#mkDel').addEventListener('click',()=>{const ms=MK.sf.measures;if(ms.length<=1)return;
   if(ms[ms.length-1].notes.length&&!confirmTwice('mkdel','마지막 마디에 음표가 있어요. 한 번 더 누르면 지워요'))return;
   mkPush();ms.pop();MK.sel=Math.min(MK.sel,ms.length-1);mkRender();mkTools();});
+// 🗑 전체 삭제: 두 번 눌러 확인(3초 안) → 빈 마디 4개 (제목·악기·박자·BPM은 그대로), ↶로 되돌리기 가능
+$('#mkClear').addEventListener('click',e=>{const bt=e.currentTarget,ms=MK.sf.measures,lbl='🗑 전체 삭제';
+  const reset=()=>{clearTimeout(bt._t);bt.classList.remove('arm');bt.textContent=lbl;};
+  if(ms.length<=4&&ms.every(m=>!(m.notes||[]).length&&!m.rs&&!m.re&&!(m.w>1))){reset();toast('지울 음표가 없어요',1500);return;}
+  if(!bt.classList.contains('arm')){bt.classList.add('arm');bt.textContent='한 번 더 누르면 전체 삭제';clearTimeout(bt._t);bt._t=setTimeout(reset,3000);return;}
+  reset();mkStopPlay();mkPush();MK.sf.measures=Array.from({length:4},()=>({notes:[]}));MK.sel=0;mkRender();mkTools();
+  toast('전체 삭제했어요 · 실수였다면 ↶(Ctrl+Z)로 되돌리기',3500);});
 // 📷 사진에서 가져오기: 드럼 악보 사진·PDF → 그림 인식(analyzeImage) → photoToSF → 편집기에 넣기 (비어 있으면 바꾸고, 아니면 뒤에 붙임)
 // one: '📷 이 마디만 사진으로' — 고른 마디 하나에만 넣음 (넓힌 마디면 32분까지 읽음), 넣은 뒤 다음 마디를 고름
 async function mkImport(list,one,opt={}){
