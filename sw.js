@@ -1,7 +1,7 @@
 // 악보 자동 넘김 — 오프라인용 서비스 워커
 // 한 번 접속하면 앱(이 파일들 + pdf.js + 글꼴 + 회원 서버 라이브러리)을 브라우저에 저장해 두고, 인터넷이 없어도 열리게 한다.
 // 앱을 고치면 VERSION만 올리면 된다.
-const VERSION = 'scoreflip-v43';
+const VERSION = 'scoreflip-v44';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const LIBS = [
   ...['kick', 'snare', 'hihat', 'hhopen', 'hhpedal', 'crash', 'ride', 'tom1', 'tom2', 'floor'].map(k => './sounds/' + k + '.wav'),   // 가상 드럼 음원

@@ -80,6 +80,17 @@ footer b{color:var(--text);font-weight:500}
 body.dragging #empty .card{border-color:var(--accent);background:rgba(242,169,59,.08)}
 #busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,18,16,.7);z-index:4;font-size:15px}
 #busy.show{display:flex}
+#busy.top{position:fixed;z-index:30}   /* 악보 만들기 창 위에서도 보이게 */
+#cap{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.caphead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.caphead .tip{flex:1;min-width:180px;color:var(--muted);font-size:12.5px}
+@media (max-width:640px){.caphead .tip{flex-basis:100%;order:9}}
+.capbody{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:12px}
+.capwrap{position:relative;line-height:0;max-width:100%}
+#capCv{display:block;max-width:100%;max-height:calc(100vh - 110px);width:auto;height:auto;background:#fff;cursor:crosshair;touch-action:none;border-radius:4px}
+#capSel{position:absolute;border:2px dashed var(--accent);background:rgba(242,169,59,.14);box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.capempty{margin:auto;max-width:440px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+.capempty b{color:var(--text)}
 #countin{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:140px;font-weight:700;color:var(--accent);
   text-shadow:0 6px 40px rgba(0,0,0,.6);pointer-events:none;display:none;z-index:9}
 #kpop{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(320px,calc(100vw - 32px));display:flex;gap:10px;align-items:flex-start;
@@ -95,7 +106,7 @@ body.dragging #empty .card{border-color:var(--accent);background:rgba(242,169,59
 #pubNotifWrap{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 #pubNotifWrap.hide{display:none}
 #toast{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);background:#3b362f;color:#fff;padding:9px 16px;border-radius:10px;
-  font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+  font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 .edithint{display:none;background:#3a2c12;color:#ffd99b;font-size:13px;padding:7px 14px;border-bottom:1px solid #5b4420;align-items:center;gap:6px;flex-wrap:wrap}
 body.edit .edithint{display:flex}
@@ -504,6 +515,13 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 <div id="ytWrap" class="hide"><div class="ythead"><span>노래 영상</span><button id="ytSide" title="반대쪽으로 옮기기">⇆</button></div><div id="ytBox"></div></div>
 <div id="countin"></div>
 <div id="toast"></div>
+<div id="cap" class="hide">
+  <div class="caphead"><b>✂️ 캡처해서 가져오기</b><span class="tip" id="capTip">악보 부분을 끌어서 고르세요 (안 고르면 전체)</span>
+    <button class="btn" id="capShot" title="다른 창·탭·화면을 골라 지금 모습을 캡처">🖥 화면 캡처</button><button class="btn" id="capPaste" title="복사해 둔 캡처 그림 붙여넣기 (Ctrl+V)">📋 붙여넣기</button>
+    <button class="btn primary" id="capAll" title="Enter">악보로 읽기</button><button class="btn" id="capOne" title="편집기에서 고른 마디 하나에만 넣기">고른 마디에만</button><button class="btn sq" id="capClose" title="닫기 (Esc)">✕</button></div>
+  <div class="capbody"><div class="capwrap"><canvas id="capCv" width="1" height="1"></canvas><div id="capSel" class="hide"></div></div>
+    <div class="capempty" id="capEmpty">악보를 띄운 <b>다른 창·탭</b>을 <b>🖥 화면 캡처</b>로 고르거나,<br>캡처해 둔 그림을 <b>Ctrl+V</b>(또는 📋 붙여넣기)로 넣어 주세요.<br><br>컴퓨터 캡처: 윈도 <b>Win+Shift+S</b> · 맥 <b>Cmd+Ctrl+Shift+4</b><br>휴대폰: 화면 캡처한 뒤 편집기의 <b>📷 사진에서 가져오기</b>로 골라 주세요</div></div>
+</div>
 <div id="kpop" class="hide" role="status" title="눌러서 채팅방 열기"><div class="ki">💬</div><div class="kx"><div class="kt"></div><div class="kb"></div></div><button class="kc" type="button" title="닫기">✕</button></div>
 <div id="maker" class="hide">
   <div class="mkbar">
@@ -518,6 +536,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="mkKit" title="가상 드럼 열기">🥁 드럼</button>
     <button class="btn" id="mkPiano" title="가상 피아노 열기">🎹 피아노</button>
     <label class="btn" id="mkPhotoBtn" title="드럼 악보 사진·PDF를 올리면 음표를 읽어서 여기에 넣어 줘요 (읽은 뒤 고칠 수 있어요)">📷 사진에서 가져오기<input type="file" id="mkPhoto" accept="image/*,application/pdf,.pdf" multiple hidden></label>
+    <button class="btn" id="mkCap" title="다른 창·탭에 띄운 악보를 화면 캡처해서 바로 읽어요. 캡처(Win+Shift+S 등)해 둔 그림은 이 창에서 Ctrl+V로 붙여 넣어도 돼요">✂️ 화면 캡처</button>
     <label class="btn" id="mkAudioBtn" title="노래 음원 파일(mp3·m4a·wav·영상 파일)을 올리면 드럼만 골라 듣고 악보로 그려 줘요. 유튜브 주소는 유튜브가 소리를 못 가져가게 막아 둬서 안 돼요">🎧 노래에서 드럼 따기<input type="file" id="mkAudio" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4,.mov,.webm" hidden></label>
     <button class="btn primary" id="mkDone">완성하고 열기</button>
     <button class="btn sq" id="mkClose" title="닫기 (만든 내용은 이 브라우저에 임시 보관)">✕</button>
@@ -4133,11 +4152,11 @@ $('#mkDel').addEventListener('click',()=>{const ms=MK.sf.measures;if(ms.length<=
   mkPush();ms.pop();MK.sel=Math.min(MK.sel,ms.length-1);mkRender();mkTools();});
 // 📷 사진에서 가져오기: 드럼 악보 사진·PDF → 그림 인식(analyzeImage) → photoToSF → 편집기에 넣기 (비어 있으면 바꾸고, 아니면 뒤에 붙임)
 // one: '📷 이 마디만 사진으로' — 고른 마디 하나에만 넣음 (넓힌 마디면 32분까지 읽음), 넣은 뒤 다음 마디를 고름
-async function mkImport(list,one){
+async function mkImport(list,one,opt={}){
   const files=[...list].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||f.type.startsWith('image/'));
   if(!files.length){toast('사진이나 PDF 파일을 골라 주세요');return;}
   mkStopPlay();
-  const busy=$('#busy');busy.textContent='사진에서 음표 읽는 중…';busy.classList.add('show');
+  const busy=$('#busy');busy.textContent='사진에서 음표 읽는 중…';busy.classList.add('show','top');
   try{
     files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
     const cvs=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))await loadPdf(f,cvs);else cvs.push(await loadImage(f));}
@@ -4159,21 +4178,77 @@ async function mkImport(list,one){
     mkPush();
     const ms=MK.sf.measures,empty=ms.every(m=>!(m.notes||[]).length&&!m.rs&&!m.re);
     if(empty){MK.sf.measures=got;MK.sel=0;}else{MK.sel=ms.length;ms.push(...got);}
-    if(!MK.sf.title)MK.sf.title=files[0].name.replace(/\.[^.]+$/,'');
+    if(!MK.sf.title&&!opt.noTitle)MK.sf.title=files[0].name.replace(/\.[^.]+$/,'');
     MK.sf.inst='drum';mkSync();mkRender();mkTools();
     const nn=got.reduce((s,m)=>s+m.notes.filter(n=>n.p!=null).length,0);
     toast(`${got.length}마디 · 음표 ${nn}개를 읽었어요${empty?'':' (뒤에 붙였어요)'}. 틀린 곳은 눌러서 고쳐 주세요 · ↶로 되돌리기`,5000);
   }catch(e){console.error(e);toast('사진을 읽지 못했어요: '+(e.message||e),4000);}
-  finally{busy.classList.remove('show');$('#mkPhoto').value='';$('#mkPhoto1').value='';}
+  finally{busy.classList.remove('show','top');$('#mkPhoto').value='';$('#mkPhoto1').value='';}
 }
-// ---------- 노래(음원 파일)에서 드럼 따기 ----------
+// ---------- 화면 캡처·붙여넣기로 사진 가져오기 ----------
+// ✂️ 화면 캡처: getDisplayMedia로 고른 창·탭·화면의 한 장면 → #cap 창에서 악보 부분을 끌어 고름 → mkImport (전체 / 고른 마디)
+// Ctrl+V: 편집기에서 복사해 둔 그림(Win+Shift+S 등)을 붙여 넣으면 같은 창으로
+const CAP={sel:null,drag:null,has:false};
+function capShow(){const cv=$('#capCv');$('#cap').classList.remove('hide');cv.classList.toggle('hide',!CAP.has);$('#capEmpty').classList.toggle('hide',CAP.has);
+  $('#capAll').disabled=$('#capOne').disabled=!CAP.has;$('#capOne').textContent=`${MK.sel+1}마디에만`;
+  $('#capShot').classList.toggle('hide',!navigator.mediaDevices?.getDisplayMedia);capSelDraw();}
+function capClose(){$('#cap').classList.add('hide');}
+function capSet(src){const cv=$('#capCv'),w=src.naturalWidth||src.videoWidth||src.width,h=src.naturalHeight||src.videoHeight||src.height;
+  cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(src,0,0,w,h);CAP.has=true;CAP.sel=null;capShow();}
+function capSetFile(f){const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{capSet(img);URL.revokeObjectURL(url);};img.onerror=()=>{URL.revokeObjectURL(url);toast('그림을 열 수 없어요',3000);};img.src=url;}
+function capSelDraw(){const el=$('#capSel'),r=CAP.sel,cv=$('#capCv');if(!r||!CAP.has){el.classList.add('hide');return;}
+  const k=cv.clientWidth/cv.width;el.classList.remove('hide');Object.assign(el.style,{left:r.x*k+'px',top:r.y*k+'px',width:r.w*k+'px',height:r.h*k+'px'});}
+async function capShot(){
+  if(!navigator.mediaDevices?.getDisplayMedia){capShow();toast('이 기기는 화면 캡처를 못 해요. 캡처해 둔 그림을 붙여 넣거나 📷 사진에서 가져오기로 올려 주세요',5000);return;}
+  let st;
+  try{st=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:5}},audio:false,selfBrowserSurface:'exclude',preferCurrentTab:false,surfaceSwitching:'exclude'});}
+  catch(e){capShow();toast(e&&e.name==='NotAllowedError'?'화면 캡처를 취소했어요 (막혀 있으면 Win+Shift+S로 캡처한 뒤 Ctrl+V)':'화면 캡처를 못 했어요: '+(e.message||e),4500);return;}
+  try{
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=st;await v.play();
+    await new Promise(r=>setTimeout(r,300));   // 첫 장면이 검게 나올 때가 있어서 잠깐
+    if(v.requestVideoFrameCallback)await Promise.race([new Promise(r=>v.requestVideoFrameCallback(()=>r())),new Promise(r=>setTimeout(r,700))]);
+    if(!v.videoWidth)throw new Error('화면을 받지 못했어요');
+    capSet(v);toast('악보 부분을 끌어서 고른 뒤 \'악보로 읽기\' (안 고르면 전체)',4000);
+  }catch(e){capShow();toast('화면 캡처를 못 했어요: '+(e.message||e),4000);}
+  finally{st.getTracks().forEach(t=>t.stop());}
+}
+async function capPaste(){
+  try{if(!navigator.clipboard?.read)throw 0;const items=await navigator.clipboard.read();
+    for(const it of items){const t=it.types.find(t=>t.startsWith('image/'));if(t){capSetFile(await it.getType(t));return;}}
+    toast('복사된 그림이 없어요. 먼저 화면을 캡처해서 복사해 주세요 (윈도 Win+Shift+S)',4500);}
+  catch(e){toast('붙여넣기 버튼이 막혀 있어요. 키보드 Ctrl+V(맥 Cmd+V)로 붙여 넣어 주세요',4500);}
+}
+function capUse(one){if(!CAP.has)return;const cv=$('#capCv'),s=CAP.sel||{x:0,y:0,w:cv.width,h:cv.height},c=document.createElement('canvas');
+  // 꼭 정수 픽셀로 자름: 반 픽셀 어긋나게 자르면 그림이 번져서 크래시·덧줄 같은 가는 선을 못 읽음 (실제 악보로 확인)
+  const x=Math.max(0,Math.floor(s.x)),y=Math.max(0,Math.floor(s.y)),w=Math.max(1,Math.min(cv.width,Math.ceil(s.x+s.w))-x),h=Math.max(1,Math.min(cv.height,Math.ceil(s.y+s.h))-y);
+  c.width=w;c.height=h;c.getContext('2d').drawImage(cv,x,y,w,h,0,0,w,h);
+  c.toBlob(b=>{if(!b){toast('그림을 만들지 못했어요',3000);return;}capClose();mkImport([new File([b],'capture.png',{type:'image/png'})],one,{noTitle:true});},'image/png');}
+{const cv=$('#capCv');
+  const pt=e=>{const k=cv.width/cv.clientWidth;return {x:Math.max(0,Math.min(cv.width,e.offsetX*k)),y:Math.max(0,Math.min(cv.height,e.offsetY*k))};};   // offsetX: 화면 돌리기에도 맞음
+  cv.addEventListener('pointerdown',e=>{if(!CAP.has)return;e.preventDefault();cv.setPointerCapture(e.pointerId);CAP.drag=pt(e);CAP.sel=null;capSelDraw();});
+  cv.addEventListener('pointermove',e=>{if(!CAP.drag)return;const a=CAP.drag,b=pt(e);CAP.sel={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)};capSelDraw();});
+  const end=()=>{if(!CAP.drag)return;CAP.drag=null;const k=cv.clientWidth/cv.width;if(CAP.sel&&(CAP.sel.w*k<12||CAP.sel.h*k<12))CAP.sel=null;capSelDraw();};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  window.addEventListener('resize',()=>{if(!$('#cap').classList.contains('hide'))capSelDraw();});}
+$('#mkCap').addEventListener('click',()=>{if(navigator.mediaDevices?.getDisplayMedia)capShot();else{CAP.has=false;capShow();}});
+$('#capShot').addEventListener('click',capShot);
+$('#capPaste').addEventListener('click',capPaste);
+$('#capAll').addEventListener('click',()=>capUse(false));
+$('#capOne').addEventListener('click',()=>capUse(true));
+$('#capClose').addEventListener('click',capClose);
+document.addEventListener('paste',e=>{
+  if($('#maker').classList.contains('hide'))return;
+  const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));if(!it)return;
+  const f=it.getAsFile();if(!f)return;e.preventDefault();capSetFile(f);
+  toast('붙여 넣었어요 — 그대로 Enter(악보로 읽기)를 누르거나, 악보 부분만 끌어서 고르세요',4000);});// ---------- 노래(음원 파일)에서 드럼 따기 ----------
 // 유튜브 주소로는 소리 데이터를 받을 수 없어서(유튜브가 막아 둠 + 남의 영상 소리 내려받기는 약관 위반) 음원 파일로 한다.
 // 22.05kHz 모노로 바꿈 → OMR 구간 dtSpec·dtFeat·dtNetRun(작은 신경망, 나눠서 진행률) → dtScore(박·첫 박·16분 칸) → 편집기
 async function mkFromAudio(f){
   $('#mkAudio').value='';if(!f)return;
   if(!/^(audio|video)\//.test(f.type)&&!/\.(mp3|m4a|aac|wav|ogg|oga|flac|opus|mp4|m4v|mov|webm)$/i.test(f.name)){toast('음원 파일(mp3·m4a·wav 등)을 골라 주세요',3000);return;}
   mkStopPlay();ensureAudio();
-  const busy=$('#busy'),say=t=>{busy.textContent=t;},tick=()=>new Promise(r=>setTimeout(r,0));busy.classList.add('show');say('노래 여는 중…');
+  const busy=$('#busy'),say=t=>{busy.textContent=t;},tick=()=>new Promise(r=>setTimeout(r,0));busy.classList.add('show','top');say('노래 여는 중…');
   try{
     let buf;try{buf=await ac.decodeAudioData(await f.arrayBuffer());}catch(e){toast('이 파일은 열 수 없어요. mp3·m4a·wav로 바꿔서 올려 주세요',4500);return;}
     if(buf.duration>720){toast('12분이 넘는 노래는 못 해요. 필요한 부분만 잘라서 올려 주세요',4500);return;}
@@ -4195,7 +4270,7 @@ async function mkFromAudio(f){
     MK.sf.inst='drum';mkSync();mkRender();mkTools();
     toast(`${res.measures.length}마디 · 음표 ${nn}개 · 약 ${res.bpm} BPM으로 땄어요${empty?'':' (뒤에 붙였어요)'}. ▶ 들어 보기로 노래와 비교하고, 틀린 곳은 눌러서 고쳐 주세요 · ↶ 되돌리기`,8000);
   }catch(e){console.error(e);toast('드럼을 따지 못했어요: '+(e.message||e),4500);}
-  finally{busy.classList.remove('show');}
+  finally{busy.classList.remove('show','top');}
 }
 $('#mkAudio').addEventListener('change',e=>mkFromAudio(e.target.files[0]));
 $('#mkPhoto').addEventListener('change',e=>mkImport(e.target.files));
@@ -4228,6 +4303,7 @@ $('#mkOver').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')retur
 $('#mkOver').addEventListener('pointerleave',()=>{MK.hover=null;MK.hoverKey='';mkOverlay();});
 $('#mkOver').addEventListener('click',e=>{const h=mkHit(e);if(h)mkPlace(h);});
 document.addEventListener('keydown',e=>{if($('#maker').classList.contains('hide'))return;
+  if(!$('#cap').classList.contains('hide')){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();capClose();}else if(e.key==='Enter'&&CAP.has&&!e.target.matches?.('button')){e.preventDefault();e.stopPropagation();capUse(false);}return;}
   if(MKR.on&&e.key==='Escape'){e.preventDefault();e.stopPropagation();mkRecStop();return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('#mkUndo').click();}
   else if(e.key==='Escape')$('#mkClose').click();},true);
