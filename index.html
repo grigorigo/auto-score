@@ -110,6 +110,15 @@ body.dragging #empty .card{border-color:var(--accent);background:rgba(242,169,59
 #toast.show{opacity:1}
 .edithint{display:none;background:#3a2c12;color:#ffd99b;font-size:13px;padding:7px 14px;border-bottom:1px solid #5b4420;align-items:center;gap:6px;flex-wrap:wrap}
 body.edit .edithint{display:flex}
+#practBar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:6px 12px;background:#12314d;color:#d4e8ff;border-bottom:1px solid #24557f;font-size:13.5px}
+#practBar b{color:#fff}#prInfo{flex:1 1 180px;font-weight:500}
+#practBar .prctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#practBar.bad{animation:prbad .4s ease-out}
+@keyframes prbad{0%{background:#7a2416}100%{background:#12314d}}
+.prmark{fill:rgba(47,140,255,.16);stroke:#2f8cff;pointer-events:none}
+.prmark.other{fill:none;stroke:rgba(110,110,110,.75);stroke-dasharray:6 5}
+.prmark.got{fill:rgba(60,190,90,.3);stroke:#2fae55}
+#kitSvg .pc.need{filter:drop-shadow(0 0 5px #4aa3ff) drop-shadow(0 0 10px rgba(74,163,255,.9))}
 .edithint .btn{padding:4px 10px;font-size:13px}
 .edithint .tool.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .edithint .tip{font-size:12px;color:#e9c98d;margin-left:6px}
@@ -278,6 +287,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .pk.w{height:100%;background:linear-gradient(#fdfcf8,#e9e4d8);border:1px solid #6b6252;border-radius:0 0 5px 5px;z-index:1}
 .pk.w span{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#7d6d58;pointer-events:none}
 .pk.b{height:62%;background:linear-gradient(#3a352e,#111);border:1px solid #000;border-radius:0 0 4px 4px;z-index:2}
+.pk.w.need{background:linear-gradient(#d6eaff,#6fa9ec)}.pk.b.need{background:linear-gradient(#5d97de,#1c4f92)}
+.pk.wrong{background:linear-gradient(#ffb3a3,#e5674a)!important}
 .pk.w.hit{background:linear-gradient(#ffe2a8,#f2a33a)}.pk.b.hit{background:linear-gradient(#f7b955,#b86e10)}
 #pnRec.rec{background:#c0392b;border-color:#e74c3c;color:#fff;animation:recblink 1s steps(2) infinite}
 #mkMidi.on,#kitMidi.on,#pnMidi.on{border-color:var(--accent);color:var(--accent)}
@@ -544,6 +555,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="nextBtn" title="오른쪽 아래에 다음 줄의 첫 마디를 미리 보여 주기">다음 줄</button>
     <button class="btn" id="kitBtn" title="가상 드럼: 칠 북에 불빛 + 눌러서 직접 치기">🥁 드럼</button>
     <button class="btn" id="pianoBtn" title="가상 피아노: 칠 건반에 불빛 + 눌러서·자판·MIDI 건반으로 치기">🎹 피아노</button>
+    <button class="btn hide" id="practBtn" title="연습하기: 악보의 다음 음을 맞게 칠 때까지 기다렸다가 넘어가요 (MIDI 건반·전자 드럼·가상 피아노/드럼)">🎯 연습하기</button>
     <button class="btn hide" id="noteSndBtn" title="만든 악보의 음표 소리를 같이 들려주기">🔊 악보 소리</button>
   </div>
   <div class="grp monly" data-t="노래">
@@ -596,6 +608,13 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <button class="btn tool" data-tool="v1">1번 괄호</button>
   <button class="btn tool" data-tool="v2">2번 괄호</button>
   <span class="tip">마디선: 줄 안을 누르면 추가, 마디선을 누르면 삭제 · 도돌이표: 마디선을 누를 때마다 없음→:‖→‖:→:‖: · 괄호: 마디를 눌러 켜고 끄기 · 줄 건너뛰기: 누른 줄(짝 반복이면 같은 자리 줄 전부)을 건너뛰거나 다시 따라가기 · 줄 없는 곳을 누르면 새 줄 · −/＋는 균등 분할</span>
+</div>
+<div id="practBar" class="hide">
+  <b>🎯 연습</b><span id="prInfo"></span>
+  <span class="prctl"><select id="prHand" title="연습할 손"><option value="all">양손</option><option value="r">오른손</option><option value="l">왼손</option></select>
+  <label class="lbl" id="prOctW" title="음 이름만 맞으면 옥타브는 달라도 넘어감 (건반이 짧을 때)"><input type="checkbox" id="prOct"> 옥타브 상관없이</label>
+  <button class="btn sq" id="prPrev" title="앞 음으로">◀</button><button class="btn sq" id="prNext" title="이 음 건너뛰기">▶</button>
+  <span id="prScore" class="lbl"></span><button class="btn" id="prEnd">끝내기</button></span>
 </div>
 <main id="stage">
   <div id="pages"></div>
@@ -699,12 +718,12 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 </div></div>
 <div id="kit" class="hide">
   <div class="kithead"><b>🥁 가상 드럼</b><span class="lbl" id="kitNote"></span><button class="btn sq" id="kitClose" title="닫기">✕</button></div>
-  <div class="kitbar"><button class="btn" id="kitRec" title="치는 대로 악보 그리기 (악보 만들기 창이 열려요)">⏺ 치면서 악보 그리기</button><button class="btn" id="kitMidi" title="전자 드럼을 USB(MIDI)로 연결">🔌 MIDI 연결</button></div>
+  <div class="kitbar"><button class="btn" id="kitRec" title="치는 대로 악보 그리기 (악보 만들기 창이 열려요)">⏺ 치면서 악보 그리기</button><button class="btn" id="kitMidi" title="전자 드럼을 USB(MIDI)로 연결">🔌 MIDI 연결</button><button class="btn" id="kitPract" title="악보의 다음 북·심벌을 맞게 칠 때까지 기다렸다가 넘어가요">🎯 연습하기</button></div>
   <svg id="kitSvg" viewBox="0 0 400 290" aria-label="가상 드럼 세트 — 눌러서 치기"></svg>
 </div>
 <div id="piano" class="hide">
   <div class="kithead"><b>🎹 가상 피아노</b><button class="btn sq" id="pnDown" title="한 옥타브 낮게">◀</button><span class="lbl" id="pnRange"></span><button class="btn sq" id="pnUp" title="한 옥타브 높게">▶</button><button class="btn sq" id="pianoClose" title="닫기">✕</button></div>
-  <div class="kitbar"><button class="btn" id="pnRec" title="치는 대로 멜로디 악보 그리기 (악보 만들기 창이 열려요)">⏺ 치면서 악보 그리기</button><button class="btn" id="pnMidi" title="MIDI 건반(키보드)을 USB로 연결">🔌 MIDI 연결</button><span class="lbl pnhint">자판 A~; = 가운데 줄 (W E T Y U O P = 검은건반)</span></div>
+  <div class="kitbar"><button class="btn" id="pnRec" title="치는 대로 멜로디 악보 그리기 (악보 만들기 창이 열려요)">⏺ 치면서 악보 그리기</button><button class="btn" id="pnMidi" title="MIDI 건반(키보드)을 USB로 연결">🔌 MIDI 연결</button><button class="btn" id="pnPract" title="악보의 다음 음을 맞게 칠 때까지 기다렸다가 넘어가요">🎯 연습하기</button><span class="lbl pnhint">자판 A~; = 가운데 줄 (W E T Y U O P = 검은건반)</span></div>
   <div id="pnKeys" aria-label="피아노 건반 — 눌러서 치기"></div>
 </div>
 <div id="nextPv" class="hide"><div class="pv"><span id="pvL1">다음</span><canvas id="pv1"></canvas></div></div>
@@ -1591,7 +1610,7 @@ function dnQuantize(m,slots,sp){
       }
     }
   }
-  return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{}),...(q.hh?{hh:q.hh}:{})})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
+  return m.cols.flatMap((c,k)=>c.ns.map(q=>({t:best.ts[k],p:q.p,...(q.x?{x:1}:{}),...(q.hh?{hh:q.hh}:{}),cx:c.x})));  // 쉼표 칸(ns 빈 것)은 박 기준으로만 쓰고 결과엔 없음
 }
 /* 피아노 등 음높이 악보에서 읽은 한 마디 (L = 그 줄의 모든 단, 단마다 {A,B,cols:[{x,ns:[{m,p}],d,dot?,r?}]})
    → [{t,d,m}] (t·d는 16분 단위, 0.5 간격 / m = MIDI 음 번호)
@@ -1642,7 +1661,7 @@ function pnQuantize(L,slots,sp,pick){
   const ts=new Array(n).fill(0);for(let st=best.st,k=n-1;k>=0&&st;k--,st=st.bk)ts[k]=st.t;
   const out=[];
   ev.forEach((E,k)=>{const t=ts[k];for(const o of E.cols){if(!o.c.ns.length)continue;const d=Math.max(1,Math.min(Dof(o.c),T-t));
-    for(const q of o.c.ns)out.push({t:t/2,d:d/2,m:q.m,s:o.s});}});
+    for(const q of o.c.ns)out.push({t:t/2,d:d/2,m:q.m,s:o.s,p:q.p,cx:o.c.x});}});   // p·cx: 연습하기 동그라미 자리
   out.cost=best.v;return out;
 }
 // 사진·PDF에서 읽은 드럼 줄(analyzeImage의 systems) → 악보 만들기 데이터(sf.measures). 편집기 '📷 사진에서 가져오기'
@@ -2239,7 +2258,7 @@ async function slimPages(){
   }
 }
 async function setPages(canvases,pre){
-  stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
+  practStop(true);stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
   S.pages.forEach(pg=>{if(pg.canvas instanceof HTMLImageElement)URL.revokeObjectURL(pg.canvas.src);});
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();
   let dmode={};   // 글자 지시(Half Open 등)는 다음 쪽으로 이어짐
@@ -2382,7 +2401,7 @@ function drawHL(){
   const ln=laneBox(sy,oi);
   const y=ln.top-sp*1.6,h=ln.bottom-ln.top+sp*3.2;
   Object.entries({x:m.x0,y,width:m.x1-m.x0,height:h}).forEach(([k,v])=>hl.rect.setAttribute(k,v));
-  const hx=m.x0+(m.x1-m.x0)*fr;
+  const hx=PR&&PR.on&&PR.hx!=null&&PR.hpg===sy.page?PR.hx:m.x0+(m.x1-m.x0)*fr;   // 연습 중엔 칠 음 자리에
   Object.entries({x:hx-sp*.2,y:y+sp*.4,width:sp*.4,height:h-sp*.8}).forEach(([k,v])=>hl.head.setAttribute(k,v));
 }
 
@@ -2882,6 +2901,7 @@ function freePause(){
 }
 function stopAll(){if(songOn()){if(M.playing())M.pause();}else freePause();}
 async function togglePlay(){
+  if(PR&&PR.on)practStop();
   if(songOn()){
     ensureAudio();if(ac&&ac.state!=='running'){try{await ac.resume();}catch(e){}}
     if(!synced()){markStart();return;}
@@ -2907,6 +2927,7 @@ function reanchor(){
   cancelClicks();anchor(p,false);A.t0-=0.06;
 }
 function seek(k){
+  if(PR&&PR.on){const p=Math.max(0,Math.min(k,NO()-1)),j=Math.floor(p);practGo(j,practFirstK(j,p-j));return;}   // 연습 중: 그 자리부터 연습
   S.pos=Math.max(0,Math.min(k,NO()-1));
   if(synced())M.seek(Math.max(0,songTimeOf(S.pos)));
   else if(songOn())updateSongInfo();
@@ -3433,7 +3454,7 @@ async function saveScore(){
 // ← 목록: 지금 악보를 닫고 첫 화면(저장된 악보 목록)으로
 async function goHome(){
   if(Cur.id&&Cur.dirty&&Auth.id)await saveScore(); // 저장해 둔 악보의 바뀐 편집은 자동으로 저장
-  stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;S.created=null;updateCreatedUI();
+  practStop(true);stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;S.created=null;updateCreatedUI();
   S.pages.forEach(pg=>{if(pg.canvas instanceof HTMLImageElement)URL.revokeObjectURL(pg.canvas.src);});
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();hl.rect.remove();hl.head.remove();
   rebuild();updateStatus();updateSaveBtn();
@@ -4250,7 +4271,7 @@ async function openCreated(sf,file,saved,keep){
   const keptId=keep?Cur.id:null;$('#busy').classList.add('show');
   const r=renderSF((w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},sf,'pages');
   await setPages(r.canvases,r.systems);
-  S.created={sf,slots:r.slots,byMeasure:sf.measures.map(m=>m.notes||[])};S.srcFiles=[file];
+  S.created={sf,slots:r.slots,byMeasure:sf.measures.map(m=>m.notes||[]),meas:r.meas};S.srcFiles=[file];
   S.beats=sf.beats;bs.value=S.beats;buildBeatDots();setBpm(sf.bpm,true);
   if(saved){const other=saved.shared||(saved.owner&&saved.owner!==Auth.id);Cur.id=other?null:saved.id;applyState(saved.state);
     if(other)setTimeout(()=>toast(`${saved.shared?'공유 폴더의':shownName(saved.owner)+' 님의'} 악보를 보고 있어요. 💾 저장하면 내 악보로 복사돼요`,3500),300);}
@@ -4311,7 +4332,7 @@ const playsDrum=()=>S.created?S.created.sf.inst==='drum':hasReadNotes();
 function updateCreatedUI(){
   const any=!!S.created||hasReadNotes()||hasReadPiano();
   $('#makeBtn').textContent=S.created?'✏️ 이 악보 고치기':'✏️ 악보 만들기';
-  $('#noteSndBtn').classList.toggle('hide',!any);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
+  $('#noteSndBtn').classList.toggle('hide',!any);$('#practBtn').classList.toggle('hide',!any);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
   $('#kitNote').textContent=S.created?.sf.inst==='drum'?'재생하면 칠 북·심벌에 불이 들어와요. 눌러서 직접 칠 수도 있어요'
     :hasReadNotes()?'재생하면 악보에서 읽은 북·심벌에 불이 들어와요. 사진 악보는 가끔 틀릴 수 있어요. 눌러서 직접 칠 수도 있어요'
     :'눌러서 직접 칠 수 있어요. 불빛은 드럼 악보(사진·PDF·✏️ 만든 악보)를 재생할 때 나와요';
@@ -4355,6 +4376,7 @@ function buildPiano(){
     if(m%12===0)k.innerHTML=`<span>${pnName(m)}</span>`;box.append(k);
     if([0,2,5,7,9].includes(m%12)&&m+1<=Piano.base+SP){const b=document.createElement('div');b.className='pk b';b.dataset.m=m+1;b.style.left=((i+1)*W-W*.3)+'%';b.style.width=(W*.6)+'%';box.append(b);}});
   $('#pnRange').textContent=`${pnName(Piano.base)}~${pnName(Piano.base+SP)}`;
+  if(PR&&PR.on&&PR.cur&&PR.kind!=='drum')practLights(PR.cur.ns.filter(o=>prInHand(o)&&!PR.got.has(prNorm(o.v))),true);   // 연습 중이면 칠 건반 표시 다시
 }
 function pianoLight(m,on){const el=document.querySelector(`#pnKeys .pk[data-m="${m}"]`);if(el)el.classList.toggle('hit',on);}
 function pianoFlash(m,sec){const el=document.querySelector(`#pnKeys .pk[data-m="${m}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),Math.max(120,Math.min(1500,(sec||.15)*1000)));}
@@ -4363,6 +4385,7 @@ function pianoDown(m,t,vel,silent){
   ensureAudio();if(!ac)return;if(Piano.held[m])pianoUp(m,t);
   Piano.held[m]=silent?{release(){}}:pianoNote(m,ac.currentTime+.003,null,vel==null?.8:vel);pianoLight(m,true);
   mkRecNoteOn(m,t==null?ac.currentTime:t);
+  if(PR.on&&PR.kind!=='drum')practHit(m);
 }
 function pianoUp(m,t){
   const h=Piano.held[m];if(!h)return;delete Piano.held[m];h.release(ac.currentTime);pianoLight(m,false);
@@ -4414,6 +4437,136 @@ function kitTick(){
   for(const x of notesAt(j))if(x.t===s&&x.p!=null)kitFlash(drumKey(x));
 }
 function setKit(on){Kit.on=on;$('#kit').classList.toggle('hide',!on);$('#kitBtn').classList.toggle('on',on);updateCreatedUI();}
+
+// ---------- 🎯 연습하기 (기다리기 모드) ----------
+//   악보의 다음 음(화음)을 맞게 칠 때까지 기다렸다가 넘어감. MIDI 건반·전자 드럼·가상 피아노/드럼·컴퓨터 자판 모두.
+//   칠 음은 악보에 파란 동그라미 + 건반·북에 파란 불. 한 손만 연습하면 다른 손 음은 사이트가 쳐 주고 넘어감
+var PR={on:false};
+const PRS={hand:'all',oct:false};   // 고른 손·옥타브 무시 (연습을 다시 켜도 그대로)
+const DR_NAME={kick:'베이스',snare:'스네어',rim:'림샷',hihat:'하이햇',hhopen:'오픈 HH',hhhalf:'하프 HH',hhpedal:'HH 페달',crash:'크래시',ride:'라이드',tom1:'하이 탐',tom2:'미드 탐',floor:'플로어 탐'};
+const drN=k=>k==='hhopen'||k==='hhhalf'?'hihat':k==='rim'?'snare':k;   // 하이햇 열림·닫힘, 림샷·스네어는 같은 것으로 봐 줌
+const prNorm=v=>PR.kind==='drum'?drN(v):PRS.oct?((v%12)+12)%12:v;
+function practKind(pref){
+  if(S.created)return S.created.sf.inst==='drum'?'drum':'piano';
+  const p=hasReadPiano(),d=hasReadNotes();
+  if(pref&&(pref==='drum'?d:p))return pref;
+  return p?'piano':d?'drum':null;
+}
+// 연주 순서 j번째 마디의 '치는 순간'들 [{t,d,ns:[{v,hand,cx,cy,pg,sp,d}]}] (t·d는 16분 단위)
+function practSteps(j){
+  if(PR.cache.has(j))return PR.cache.get(j);
+  const mi=S.order[j],m=S.measures[mi],sy=m&&S.systems[m.s],by=new Map();
+  const cr=S.created,inst=cr?cr.sf.inst:null,q=cr&&cr.meas?cr.meas.find(o=>o.i===mi):null;
+  if(m)for(const n of notesAt(j)){
+    let v;
+    if(PR.kind==='drum'){if(n.p==null)continue;v=drumKey(n);}
+    else{v=n.m!=null?n.m:(n.p!=null&&cr&&inst!=='drum'?sfMidi(inst,n.p,n.acc):null);if(v==null)continue;}
+    let cx=null,cy=null,pg=sy?sy.page:0,sp=sy?sy.sp:20;
+    if(q){cx=q.cs+(n.t+q.xo)*q.sw;cy=q.top+n.p*q.sp/2;pg=q.page;sp=q.sp;}
+    else if(sy&&n.cx!=null){cx=n.cx;const st=PR.kind==='drum'?laneBox(sy,j):(sy.staves&&sy.staves[n.s||0])||sy;if(n.p!=null)cy=st.top+n.p*sy.sp/2;}
+    const hand=PR.kind==='drum'?(sfDrumAt(n.p).foot?'l':'r'):(!cr&&(n.s||0)>=1?'l':'r');   // 드럼: 손 r·발 l / 피아노: 윗단 오른손·아랫단 왼손
+    if(!by.has(n.t))by.set(n.t,{t:n.t,d:n.d||1,ns:[]});const g=by.get(n.t);g.d=Math.min(g.d,n.d||1);
+    if(!g.ns.some(o=>o.v===v&&o.hand===hand))g.ns.push({v,hand,cx,cy,pg,sp,d:n.d||1});
+  }
+  const out=[...by.values()].sort((a,b)=>a.t-b.t);PR.cache.set(j,out);return out;
+}
+const prInHand=o=>PRS.hand==='all'||o.hand===PRS.hand;
+function practFirstK(j,fr){const st=practSteps(j),sl=noteSlots();let k=st.findIndex(s=>s.t>=fr*sl-0.01);return k<0?st.length:k;}
+function practStart(pref){
+  if(PR.on){practStop();return;}
+  if(!S.pages.length){toast('먼저 악보를 열어 주세요',2500);return;}
+  const kind=practKind(pref);
+  if(!kind){toast('연습하려면 음표를 읽은 악보가 필요해요 — 피아노·드럼 PDF/사진 악보나 ✏️ 만든 악보를 열어 주세요',4500);return;}
+  stopAll();if(S.edit){S.edit=false;syncUI();drawOverlays();}
+  PR={on:true,kind,ok:0,bad:0,cache:new Map(),got:new Set(),need:new Set(),marks:[],tm:0,hx:null};
+  if(kind==='drum')setKit(true);else setPiano(true);
+  $('#practBar').classList.remove('hide');document.body.classList.add('practicing');
+  ['#practBtn','#pnPract','#kitPract'].forEach(id=>$(id).classList.add('on'));
+  const hs=$('#prHand'),lab=kind==='drum'?['전부','손만','발만']:['양손','오른손','왼손'];
+  [...hs.options].forEach((o,i)=>o.textContent=lab[i]);hs.value=PRS.hand;
+  hs.classList.toggle('hide',kind==='piano'&&!!S.created);if(kind==='piano'&&S.created)PRS.hand='all';
+  $('#prOctW').classList.toggle('hide',kind==='drum');$('#prOct').checked=PRS.oct;
+  const n=NO(),p=S.pos>=n-0.001?0:S.pos,j=Math.floor(p);
+  practGo(j,practFirstK(j,p-j),true);
+  if(PR.on)toast(kind==='drum'?'🎯 연습 시작 — 파랗게 빛나는 북·심벌을 치면 다음으로 넘어가요 (전자 드럼은 🔌 MIDI 연결)':'🎯 연습 시작 — 파란 건반을 누르면 다음 음으로 넘어가요 (화음은 다 눌러야 해요 · MIDI 건반은 🔌 MIDI 연결)',4500);
+}
+function practStop(quiet){
+  if(!PR.on)return;clearTimeout(PR.tm);PR.on=false;PR.hx=null;
+  PR.marks.forEach(e=>e.remove());PR.marks=[];practLights(null);
+  $('#practBar').classList.add('hide');document.body.classList.remove('practicing');
+  ['#practBtn','#pnPract','#kitPract'].forEach(id=>$(id).classList.remove('on'));
+  if(S.pages.length)drawHL();
+  if(!quiet&&PR.ok+PR.bad)toast(`🎯 연습 끝 — 맞음 ${PR.ok} · 틀림 ${PR.bad} (정확도 ${Math.round(100*PR.ok/(PR.ok+PR.bad))}%)`,4000);
+}
+// (j,k)부터 칠 것이 있는 다음 순간으로
+function practGo(j,k,first){
+  clearTimeout(PR.tm);const n=NO();
+  while(j<n){const st=practSteps(j);if(k<st.length)break;j++;k=0;}
+  if(j>=n){const ok=PR.ok,bad=PR.bad;practStop(true);
+    toast(`🎉 끝까지 쳤어요! 맞음 ${ok} · 틀림 ${bad}`+(ok+bad?` (정확도 ${Math.round(100*ok/(ok+bad))}%)`:''),5000);return;}
+  PR.j=j;PR.k=k;practRender(first);
+}
+function practRender(first){
+  const st=PR.cur=practSteps(PR.j)[PR.k],need=st.ns.filter(prInHand);
+  PR.got=new Set();PR.need=new Set(need.map(o=>prNorm(o.v)));
+  S.pos=Math.min(PR.j+st.t/noteSlots(),NO()-1e-6);
+  const h=(need[0]||st.ns[0]);PR.hx=h&&h.cx!=null?h.cx:null;PR.hpg=h?h.pg:-1;
+  drawHL();follow(!!first);updateStatus();
+  // 악보 위 동그라미: 칠 음 = 파랑, 다른 손(사이트가 침) = 회색 점선
+  PR.marks.forEach(e=>e.remove());PR.marks=[];
+  for(const o of st.ns){if(o.cx==null||o.cy==null||!S.pages[o.pg])continue;
+    const c=document.createElementNS(NS,'circle'),me=prInHand(o);
+    Object.entries({cx:o.cx,cy:o.cy,r:o.sp*0.95,class:me?'prmark':'prmark other'}).forEach(([a,v])=>c.setAttribute(a,v));
+    c.style.strokeWidth=o.sp*(me?.22:.12);c._v=prNorm(o.v);S.pages[o.pg].svg.append(c);PR.marks.push(c);}
+  practLights(need);
+  const mi=S.order[PR.j],nm=v=>PR.kind==='drum'?DR_NAME[v]||v:pnName(v);
+  $('#prInfo').textContent=`${mi+1}마디 · `+(need.length?'칠 음: '+[...new Set(need.map(o=>nm(o.v)))].join(' · '):(PR.kind==='drum'?(PRS.hand==='r'?'발':'손')+' 차례 — 사이트가 쳐 줘요':(PRS.hand==='r'?'왼손':'오른손')+' 차례 — 사이트가 쳐 줘요'));
+  $('#prScore').textContent=`✔ ${PR.ok} · ✘ ${PR.bad}`;
+  // 가상 건반에 안 보이는 음 (양손 음역이 3옥타브보다 넓을 때) — MIDI 건반이면 상관없음
+  if(PR.kind!=='drum'&&Piano.on&&!PRS.oct&&!(Midi.acc&&Midi.names.length)){const out=need.filter(o=>o.v<Piano.base||o.v>Piano.base+pnSpan());
+    if(out.length)$('#prInfo').textContent+=` (가상 건반 밖: ${[...new Set(out.map(o=>pnName(o.v)))].join(' · ')} — ◀▶로 옮기거나 '옥타브 상관없이')`;}
+  if(!need.length){   // 고르지 않은 손만 치는 순간: 대신 쳐 주고 그 길이만큼 뒤에 넘어감
+    practPlay(st.ns);const ms=Math.max(90,Math.min(1500,practGap()*spm()/noteSlots()*1000));
+    PR.tm=setTimeout(()=>{if(PR.on)practGo(PR.j,PR.k+1);},ms);}
+}
+// 지금 순간에서 다음 순간까지 16분 칸 수
+function practGap(){const st=practSteps(PR.j),cur=st[PR.k],nx=st[PR.k+1];if(nx)return nx.t-cur.t;
+  const n2=PR.j+1<NO()?practSteps(PR.j+1)[0]:null;return noteSlots()-cur.t+(n2?n2.t:0);}
+function practPlay(ns){ensureAudio();if(!ac)return;const t=ac.currentTime+0.01,spS=spm()/noteSlots();
+  for(const o of ns){if(PR.kind==='drum'){drumHit(o.v,t,null,false);kitFlash(o.v);}else{toneHit(o.v,t,Math.min(2,o.d*spS),null,false);pianoFlash(o.v,o.d*spS);}}}
+// 건반·북에 칠 것 표시 (null이면 지움). 건반 밖의 음이면 건반 자리를 옮김
+function practLights(need,noMove){
+  document.querySelectorAll('#pnKeys .pk.need,#kitSvg .pc.need').forEach(e=>e.classList.remove('need'));
+  if(!need||!need.length)return;
+  if(PR.kind==='drum'){for(const o of need){const k=drN(o.v);document.querySelector(`#kitSvg .pc[data-k="${k}"]`)?.classList.add('need');}return;}
+  if(!Piano.on)return;
+  const ms=need.map(o=>o.v),lo=Math.min(...ms),hi=Math.max(...ms),sp=pnSpan();
+  if(!noMove&&!PRS.oct&&(lo<Piano.base||hi>Piano.base+sp)){
+    Piano.base=Math.max(24,Math.min(72,12*Math.floor(lo/12)));buildPiano();}   // 낮은 음의 '도'부터 (위로 가장 많이 들어감)
+  for(const m of ms){if(PRS.oct){for(let x=Piano.base;x<=Piano.base+sp;x++)if(x%12===m%12)document.querySelector(`#pnKeys .pk[data-m="${x}"]`)?.classList.add('need');}
+    else document.querySelector(`#pnKeys .pk[data-m="${m}"]`)?.classList.add('need');}
+}
+// 친 음 (피아노: MIDI 번호, 드럼: 북 이름)
+function practHit(v){
+  if(!PR.on||!PR.cur||!PR.need.size)return;
+  const k=prNorm(v);
+  if(PR.need.has(k)){PR.got.add(k);PR.marks.forEach(c=>{if(c._v===k)c.classList.add('got');});
+    if(PR.kind!=='drum')document.querySelector(`#pnKeys .pk[data-m="${v}"]`)?.classList.remove('need');
+    else document.querySelector(`#kitSvg .pc[data-k="${drN(v)}"]`)?.classList.remove('need');
+    if([...PR.need].every(x=>PR.got.has(x))){PR.ok++;
+      const others=PR.cur.ns.filter(o=>!prInHand(o));if(others.length)practPlay(others);   // 다른 손 음은 같이 쳐 줌
+      practGo(PR.j,PR.k+1);}
+    return;}
+  PR.bad++;$('#prScore').textContent=`✔ ${PR.ok} · ✘ ${PR.bad}`;
+  const b=$('#practBar');b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');
+  if(PR.kind!=='drum'){const el=document.querySelector(`#pnKeys .pk[data-m="${v}"]`);if(el){el.classList.add('wrong');setTimeout(()=>el.classList.remove('wrong'),350);}}
+}
+function practBack(){
+  if(!PR.on)return;let j=PR.j,k=PR.k;
+  for(;;){k--;if(k<0){j--;if(j<0){j=0;k=0;break;}k=practSteps(j).length-1;if(k<0)continue;}
+    if(practSteps(j)[k].ns.some(prInHand))break;}
+  practGo(j,Math.max(0,k));
+}
 
 // ---------- 악보 만들기 (편집기) ----------
 const MK={sf:null,d:4,dot:false,rest:false,acc:0,erase:false,sel:0,hist:[],lay:null,keep:false,playing:null,hover:null};
@@ -4622,9 +4775,9 @@ function midiMsg(e){
   const on=cmd===0x90&&vel>0,off=cmd===0x80||(cmd===0x90&&!vel);if(!on&&!off)return;
   ensureAudio();if(!ac)return;const t=ac.currentTime-evAge(e);
   // 드럼으로 볼지: 녹음 중이면 그 악보 종류대로, 아니면 10번 채널이거나 가상 드럼만 열려 있을 때
-  const drum=MKR.on?!MKR.on.mel:(ch===9||(Kit.on&&!Piano.on));
+  const drum=MKR.on?!MKR.on.mel:PR.on?PR.kind==='drum':(ch===9||(Kit.on&&!Piano.on));   // 연습 중엔 연습하는 악보 종류대로
   if(drum){if(!on)return;const k=MIDI_DRUM[note];if(!k)return;
-    kitFlash(k);if(Midi.sound)drumHit(k,ac.currentTime+0.003,null,false);mkRecHit(k,t);return;}
+    kitFlash(k);if(Midi.sound)drumHit(k,ac.currentTime+0.003,null,false);mkRecHit(k,t);if(PR.on)practHit(k);return;}
   if(on)pianoDown(note,t,Math.max(.15,vel/127),!Midi.pnSound);else pianoUp(note,t);
 }
 function midiRender(){
@@ -4868,9 +5021,18 @@ function buildKit(){
 buildKit();
 document.querySelectorAll('#kitSvg .pc').forEach(el=>el.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();if(!ac)return;
   drumHit(el.dataset.k,ac.currentTime+0.005,null,false);kitFlash(el.dataset.k);
-  mkRecHit(el.dataset.k,ac.currentTime-Math.max(0,Math.min(.2,(performance.now()-e.timeStamp)/1000)));}));   // 연주로 그리기 중이면 악보에
+  mkRecHit(el.dataset.k,ac.currentTime-Math.max(0,Math.min(.2,(performance.now()-e.timeStamp)/1000)));if(PR.on&&PR.kind==='drum')practHit(el.dataset.k);}));   // 연주로 그리기 중이면 악보에
 $('#kitRec').addEventListener('click',()=>mkRecToggle('drum'));
 $('#kitMidi').addEventListener('click',midiConnect);
+// 🎯 연습하기 버튼들
+$('#practBtn').addEventListener('click',()=>practStart());
+$('#pnPract').addEventListener('click',()=>practStart('piano'));
+$('#kitPract').addEventListener('click',()=>practStart('drum'));
+$('#prEnd').addEventListener('click',()=>practStop());
+$('#prNext').addEventListener('click',()=>{if(PR.on)practGo(PR.j,PR.k+1);});
+$('#prPrev').addEventListener('click',practBack);
+$('#prHand').addEventListener('change',e=>{PRS.hand=e.target.value;if(PR.on)practRender();});
+$('#prOct').addEventListener('change',e=>{PRS.oct=e.target.checked;if(PR.on)practRender();});
 $('#mkRec').addEventListener('click',()=>mkRecToggle());
 $('#mkMidi').addEventListener('click',midiConnect);
 $('#mkKit').addEventListener('click',()=>setKit(!Kit.on));
@@ -4904,7 +5066,7 @@ $('#play').addEventListener('click',togglePlay);
   window.closeMenu=()=>setOpen(false);
   mb.addEventListener('click',e=>{e.stopPropagation();setOpen(!hd.classList.contains('mopen'));});
   // 다른 창을 여는 버튼은 누르면 메뉴를 닫음 (켜고 끄는 버튼·고르기 칸은 그대로 열어 둠)
-  const CLOSE=['backBtn','saveBtn','shareBtn','makeBtn','editBtn','fsBtn','rotBtn','kitBtn','pianoBtn','acctBtn','adminBtn','chatBtn','songTgl'];
+  const CLOSE=['backBtn','saveBtn','shareBtn','makeBtn','editBtn','fsBtn','rotBtn','kitBtn','pianoBtn','practBtn','acctBtn','adminBtn','chatBtn','songTgl'];
   mm.addEventListener('click',e=>{const b=e.target.closest('button,label.btn');if(b&&(CLOSE.includes(b.id)||b.htmlFor==='file'))setTimeout(closeMenu,0);});
   document.addEventListener('pointerdown',e=>{if(hd.classList.contains('mopen')&&!hd.contains(e.target))closeMenu();},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hd.classList.contains('mopen'))closeMenu();});
