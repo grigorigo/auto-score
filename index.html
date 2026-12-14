@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#272420">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- 글꼴 CSS를 기다리지 않고 화면부터 (휴대폰 첫 화면) -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><!-- defer: PDF 엔진(300KB)을 받는 동안 화면을 먼저 그림 (휴대폰 첫 화면 빨라짐) -->
 <style>
 :root{
   --bg:#1c1a17; --panel:#272420; --panel2:#312d28; --line:#3d3832;
@@ -45,7 +45,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:.4}
   radial-gradient(ellipse at 50% 0%,#26231f 0%,var(--bg) 70%)}
 #pages{display:flex;flex-direction:column;align-items:center;gap:22px;padding:22px 12px 70vh}
 .page{position:relative;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.45);flex:none;width:min(100%,var(--pw,1050px));border-radius:2px}
-.page canvas{display:block;width:100%;height:auto}
+.page canvas,.page>img{display:block;width:100%;height:auto}
 .page svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .page .chips{position:absolute;inset:0;pointer-events:none}
 .page.nomusic::after{content:"악보 줄을 찾지 못한 페이지";position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);
@@ -367,12 +367,142 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 .btn.danger.arm{background:var(--warn);color:#fff;border-color:var(--warn)}
 
 @media (max-width:720px){ .brand span{display:none} .grp{padding:0 4px} }
+
+/* ── 머리줄: 넓은 화면은 예전 순서 그대로 (#hmore는 상자 없이 자식만 줄에 들어감) ── */
+#hmore,.mkmore,.mkscroll{display:contents}
+#gFile{order:1;border-left:1px solid var(--line)}#gPlay{order:2}#gBpm{order:3}#hmore>.grp:not(#gFile){order:4}
+#mmBtn{display:none;position:relative}
+.mdot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+@media (min-width:641px) and (min-height:501px),(min-width:641px) and (pointer:fine){.monly{display:none!important}}
+/* 휴대폰을 눕혔을 때(세로 500px 이하): 드럼 그림을 높이에 맞춰 줄이고 긴 설명은 숨김 */
+@media (max-height:500px) and (pointer:coarse){
+  #kit,#piano{bottom:40px!important;max-height:calc(100dvh - 96px)!important}
+  #kitSvg{max-height:calc(100dvh - 190px)}
+  #kit{right:auto!important;width:min(400px,calc(100vw - 12px))!important}
+  #kitNote{display:none}
+}
+.btn,.tab,.room,.litem,.pk,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* ── 휴대폰 (가로 640px 이하, 또는 휴대폰을 눕혀 세로가 500px 이하인 터치 화면) ── */
+@media (max-width:640px),(max-height:500px) and (pointer:coarse){
+  /* 아이폰은 글자 16px 미만 입력칸을 누르면 화면을 확대해 버림 → 입력칸은 16px */
+  input:not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px}
+  header{flex-wrap:nowrap;gap:6px;padding:6px 8px}
+  .brand{display:none}
+  header>.grp{padding:0;border-left:none;gap:4px}
+  header .btn{padding:7px 9px}
+  header .btn.sq{min-width:34px;padding:7px 8px}
+  #play{min-width:0;padding:7px 12px}
+  #bpm{width:56px;padding:6px 2px}
+  #gBpm .lbl,#tap,#fitBtn .t{display:none}
+  #fitBtn{padding:7px 10px}
+  #mmBtn{display:inline-block;order:5;margin-left:auto;font-size:17px;line-height:1.1;padding:6px 11px}
+  header.mopen{z-index:14}   /* 메뉴 판이 다음 줄 미리보기·영상·드럼 창보다 위로 */
+  header.mopen #mmBtn{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  /* ☰ 메뉴 판: 머리줄 바로 아래로 겹쳐 펼침 (악보 화면 크기는 그대로라 스크롤 위치가 안 흔들림) */
+  #hmore{display:none;position:absolute;top:100%;left:0;right:0;z-index:7;flex-direction:column;
+    max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px);overflow-y:auto;overscroll-behavior:contain;
+    background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 16px 32px rgba(0,0,0,.6);padding:2px 12px 14px}
+  header.mopen #hmore{display:flex}
+  #hmore>.grp{flex-wrap:wrap;gap:6px;padding:10px 0 2px;border:none;border-top:1px solid var(--line);order:0}
+  #hmore>.grp:first-child{border-top:none}
+  #hmore>.grp[data-t]::before{content:attr(data-t);flex-basis:100%;font-size:11.5px;color:var(--muted);font-weight:500}
+  #hmore>.grp:not([data-t]){border-top:none;padding-top:4px}
+  #hmore .btn{padding:9px 12px}
+  #hmore select{padding:8px 6px;max-width:100%}
+  #hmore #lookWrap{display:flex;align-items:center;gap:4px}
+  /* 노래 줄: 노래가 없으면 숨김(메뉴의 🎵로 펼침), 노래가 있으면 한 줄(곡 이름·재생·위치·닫기)만 */
+  #songbar{padding:6px 8px;gap:6px;flex-wrap:wrap}
+  body:not(.msong):not(.song) #songbar{display:none}
+  #songbar .grp{padding:0;border-left:none;flex-wrap:wrap;gap:5px;flex:1 1 100%}
+  #ytUrl{flex:1 1 140px;min-width:0;width:auto}
+  #songbar input[type=range]{flex:1 1 70px;width:auto;min-width:60px}
+  #songName{max-width:none;flex:1 1 0;min-width:0}
+  body.song:not(.msong) #songbar{flex-wrap:nowrap}
+  body.song:not(.msong) #songbar .grp{flex:0 1 auto;flex-wrap:nowrap}
+  body.song:not(.msong) #sgSrc{flex:1 1 0;min-width:0}
+  body.song:not(.msong) #sgSrc>:not(#songName):not(#songClose),body.song:not(.msong) .sgmore,body.song:not(.msong) #fromZero{display:none!important}
+  body.song:not(.msong) #songSeek{width:min(120px,26vw)}
+  #ytWrap{width:min(260px,calc(100vw - 24px));right:10px;bottom:48px}
+  #ytWrap.manual{width:min(340px,calc(100vw - 24px))}
+  #ytWrap.left{left:10px}
+  /* 아래 줄 */
+  footer{gap:8px;padding:6px 10px;font-size:12px}
+  #beats{gap:3px}#beats span{width:8px;height:8px}
+  #pgInfo{display:none}
+  /* 마디 편집 도구 */
+  .edithint{padding:6px 8px;gap:5px}
+  .edithint .lbl2{flex-basis:100%;margin:0}
+  .edithint .btn{padding:7px 9px}
+  .edithint .tip{flex-basis:100%;margin:0;font-size:11px;line-height:1.5}
+  /* 첫 화면 */
+  #empty{padding:10px}
+  #empty .card{padding:20px 12px;border-radius:14px}
+  #empty h1{font-size:19px}
+  #empty p br{display:none}
+  #empty .row{flex-wrap:wrap;gap:8px;margin:16px 0 14px}
+  #empty .row .btn{flex:1 1 40%;padding:11px 8px;text-align:center;justify-content:center}
+  #empty ul{padding-left:16px;font-size:12.5px}
+  #savedList{max-height:none}#sharedList,#trashList{max-height:50vh}
+  .litem{padding:10px 6px}
+  /* 창들 */
+  .modal{padding:8px}
+  .sheet{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+  .sheet.wide{max-height:calc(100dvh - 16px)}
+  .sheet.chatsheet{height:calc(100vh - 16px);height:calc(100dvh - 16px)}
+  .cinput{padding:8px}
+  .chatsheet .mhead{flex-wrap:wrap;gap:6px;padding:8px 10px}
+  .chatsheet .mhead b{white-space:nowrap;flex:1}
+  #chatNote{order:9;flex-basis:100%;text-align:left!important;font-size:11px}
+  .crooms{max-height:42%}
+  .newdm{padding:6px 8px;gap:4px}
+  .newdm>.lbl:not(#openLbl){display:none}
+  #openLbl{font-size:11px}
+  #msgList{padding:8px 10px}
+  .msg{max-width:88%}
+  #countin{font-size:110px}
+  #kpop{right:8px;bottom:8px;width:calc(100vw - 16px)}
+  #nextPv{right:8px;bottom:44px;padding:4px 5px 5px}
+  #nextPv canvas{height:min(88px,12vh);max-width:58vw}
+  #nextPv .pv span{font-size:11px}
+  #kit,#piano{left:6px;right:6px;width:auto;bottom:44px;max-height:calc(100dvh - 120px)}
+  #piano{overflow:auto}
+  /* 악보 만들기: 맨 윗줄(제목·완성·닫기) + 옆으로 밀어 보는 도구 줄 두 개 → 오선 칸이 넓게 */
+  .mkbar,.mktools{padding:6px 8px;gap:6px}
+  .mkbar b{display:none}
+  #mkTitle{flex:1 1 0;min-width:0;width:auto}
+  .mkmore,.mkscroll{display:flex;flex:1 1 100%;order:9;gap:6px;flex-wrap:nowrap;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:3px}
+  .mkscroll{order:0}
+  .mkmore>*,.mkscroll>*{flex:none}
+  .mkbar .btn,.mktools .btn{padding:7px 10px}
+  #mkInst{max-width:150px}
+  .mktools .tip{flex-basis:100%;margin:0;font-size:11px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mktools .tip:empty{display:none}
+  .mkwrap{padding:8px}
+  /* 캡처 창 */
+  .caphead{padding:6px 8px}
+}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><i></i><span>악보 자동 넘김</span></div>
-  <div class="grp">
+  <div class="grp core" id="gPlay">
+    <button class="btn sq" id="rew" title="처음으로 (Home)">⏮</button>
+    <button class="btn primary" id="play" title="재생/일시정지 (Space)">▶ 재생</button>
+  </div>
+  <div class="grp core" id="gBpm">
+    <span class="lbl">BPM</span>
+    <button class="btn sq" id="bpmDown" aria-label="BPM 내리기">−</button>
+    <input type="number" id="bpm" min="20" max="300" step="0.1" inputmode="decimal" aria-label="BPM">
+    <button class="btn sq" id="bpmUp" aria-label="BPM 올리기">+</button>
+    <button class="btn" id="tap" title="박자에 맞춰 여러 번 누르세요">탭</button>
+    <button class="btn sync" id="fitBtn" title="재생 중 노래의 마디 첫 박에서 누르세요. 한 번 누르면 박 위치를, 몇 마디 뒤 한 번 더 누르면 BPM까지 노래에 맞춰요 (B 키)">⏱<span class="t"> 박 맞추기</span></button>
+  </div>
+  <!-- 휴대폰(좁은 화면)에선 위 두 묶음만 한 줄로 보이고, 나머지는 ☰ 메뉴 안으로 (넓은 화면에선 #hmore가 display:contents라 예전 그대로) -->
+  <button class="btn sq" id="mmBtn" title="메뉴" aria-label="메뉴" aria-expanded="false">☰<i class="mdot hide"></i></button>
+  <div id="hmore">
+  <div class="grp" id="gFile" data-t="악보">
     <button class="btn hide" id="backBtn" title="저장된 악보 목록으로">← 목록</button>
     <button class="btn save hide" id="saveBtn" title="지금 악보와 마디 편집·BPM을 저장">💾 저장</button>
     <button class="btn hide" id="shareBtn" title="지금 악보를 공유 폴더에 올려서 모든 사람이 볼 수 있게">📤 공유</button>
@@ -380,19 +510,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="makeBtn" title="오선에 음표를 직접 놓아 악보 만들기">✏️ 악보 만들기</button>
     <input id="file" type="file" accept="application/pdf,image/*" multiple hidden>
   </div>
-  <div class="grp">
-    <button class="btn sq" id="rew" title="처음으로 (Home)">⏮</button>
-    <button class="btn primary" id="play" title="재생/일시정지 (Space)">▶ 재생</button>
-  </div>
-  <div class="grp">
-    <span class="lbl">BPM</span>
-    <button class="btn sq" id="bpmDown">−</button>
-    <input type="number" id="bpm" min="20" max="300" step="0.1">
-    <button class="btn sq" id="bpmUp">+</button>
-    <button class="btn" id="tap" title="박자에 맞춰 여러 번 누르세요">탭</button>
-    <button class="btn sync" id="fitBtn" title="재생 중 노래의 마디 첫 박에서 누르세요. 한 번 누르면 박 위치를, 몇 마디 뒤 한 번 더 누르면 BPM까지 노래에 맞춰요 (B 키)">⏱ 박 맞추기</button>
-  </div>
-  <div class="grp">
+  <div class="grp" data-t="박자">
+    <button class="btn monly" id="tapM" title="박자에 맞춰 여러 번 누르면 BPM을 맞춰요">탭 (BPM 맞추기)</button>
     <span class="lbl">마디당</span>
     <select id="beatsSel"></select>
   </div>
@@ -400,7 +519,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="countInBtn" title="시작 전 한 마디 예비박">예비박</button>
     <button class="btn" id="metroBtn">메트로놈</button>
   </div>
-  <div class="grp">
+  <div class="grp" data-t="보기">
     <select id="view">
       <option value="scroll">스크롤</option>
       <option value="page1">한 페이지</option>
@@ -418,7 +537,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
       <select id="look"><option value="0">0박</option><option value="1">1박</option><option value="2">2박</option><option value="4">4박</option><option value="8">8박</option></select>
     </span>
   </div>
-  <div class="grp">
+  <div class="grp" data-t="도구">
     <button class="btn" id="editBtn" title="인식된 마디선 확인·수정">마디 편집</button>
     <button class="btn sq" id="fsBtn" title="전체 화면">⛶</button>
     <button class="btn" id="rotBtn" title="화면 방향 바꾸기 (세로 → 가로 오른쪽 → 가로 왼쪽)">▯ 세로</button>
@@ -427,15 +546,19 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="pianoBtn" title="가상 피아노: 칠 건반에 불빛 + 눌러서·자판·MIDI 건반으로 치기">🎹 피아노</button>
     <button class="btn hide" id="noteSndBtn" title="만든 악보의 음표 소리를 같이 들려주기">🔊 악보 소리</button>
   </div>
-  <div class="grp">
+  <div class="grp monly" data-t="노래">
+    <button class="btn" id="songTgl" title="유튜브 주소·오디오 파일·볼륨·싱크 조정 줄을 보이거나 숨기기">🎵 노래 줄 보이기</button>
+  </div>
+  <div class="grp" data-t="계정">
     <button class="btn" id="acctBtn" title="회원가입·로그인하면 악보가 내 아이디에 저장돼요">👤 로그인 · 회원가입</button>
     <button class="btn hide" id="adminBtn" title="회원과 저장된 악보 보기">🛡 회원 관리</button>
     <button class="btn hide" id="chatBtn" title="전체 채팅방 · 1:1 대화">💬 채팅<span id="repBadge" class="cnt hide"></span></button>
   </div>
+  </div>
 </header>
 <div id="imperBar" class="hide"><span>🛡 관리자가 <b id="imperWho"></b> 계정으로 보는 중</span><button class="btn" id="imperBack">관리자로 돌아가기</button></div>
 <div id="songbar">
-  <div class="grp">
+  <div class="grp" id="sgSrc">
     <span class="lbl">노래</span>
     <input id="ytUrl" type="url" placeholder="유튜브 주소 붙여넣기" autocomplete="off">
     <button class="btn" id="ytLoad">불러오기</button>
@@ -444,21 +567,21 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <span id="songName"></span>
     <button class="btn sq songonly" id="songClose" title="노래 닫기">✕</button>
   </div>
-  <div class="grp songonly">
+  <div class="grp songonly" id="sgPlay">
     <button class="btn sq" id="songPlay" title="노래만 재생/정지">▶</button>
     <input type="range" id="songSeek" min="0" max="1" step="0.01" value="0" title="노래 위치">
     <span class="lbl" id="songTime">0:00</span>
     <button class="btn" id="fromZero" title="노래를 맨 처음부터 재생">처음부터</button>
   </div>
-  <div class="grp">
+  <div class="grp sgmore">
     <span class="lbl songvol">노래</span><input class="songvol" type="range" id="volSong" min="0" max="100" title="노래 볼륨">
     <span class="lbl">메트로놈</span><input type="range" id="volMetro" min="0" max="100" title="메트로놈 볼륨">
   </div>
-  <div class="grp songonly">
+  <div class="grp songonly sgmore">
     <span class="lbl">속도</span>
     <select id="rate"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option></select>
   </div>
-  <div class="grp songonly">
+  <div class="grp songonly sgmore">
     <button class="btn sq" id="nudgeL" title="악보·메트로놈을 0.05초 앞당기기 ( [ )">◀ 0.05s</button>
     <button class="btn sq" id="nudgeR" title="악보·메트로놈을 0.05초 늦추기 ( ] )">0.05s ▶</button>
     <button class="btn" id="resync" title="기억한 시작 순간을 지우고 다시 맞추기">다시 맞추기</button>
@@ -479,7 +602,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <div id="empty">
     <div class="card">
       <h1>악보를 올려 주세요</h1>
-      <p>PDF나 사진·스캔 이미지(여러 장 가능)를 여기로 끌어다 놓으면<br>오선과 마디선을 찾아 BPM에 맞춰 자동으로 넘겨 드려요.</p>
+      <p>PDF나 사진·스캔 이미지(여러 장 가능)를 여기로 끌어다 놓으면 <br>오선과 마디선을 찾아 BPM에 맞춰 자동으로 넘겨 드려요.</p>
       <div class="row">
         <label class="btn primary" for="file">파일 선택</label>
         <button class="btn primary" id="makeBtn2">✏️ 악보 만들기</button>
@@ -527,6 +650,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <div class="mkbar">
     <b>✏️ 악보 만들기</b>
     <input id="mkTitle" placeholder="제목" maxlength="40">
+    <div class="mkmore"><!-- 휴대폰: 이 칸은 옆으로 밀어 보는 한 줄 (넓은 화면에선 상자 없음) -->
     <select id="mkInst"><option value="drum">드럼</option><option value="treble">높은음자리표 (멜로디·기타·보컬)</option><option value="bass">낮은음자리표 (베이스)</option></select>
     <select id="mkBeats"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option></select>
     <span class="lbl">♩=</span><input id="mkBpm" type="number" min="30" max="300" step="any">
@@ -538,10 +662,12 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <label class="btn" id="mkPhotoBtn" title="드럼 악보 사진·PDF를 올리면 음표를 읽어서 여기에 넣어 줘요 (읽은 뒤 고칠 수 있어요)">📷 사진에서 가져오기<input type="file" id="mkPhoto" accept="image/*,application/pdf,.pdf" multiple hidden></label>
     <button class="btn" id="mkCap" title="다른 창·탭에 띄운 악보를 화면 캡처해서 바로 읽어요. 캡처(Win+Shift+S 등)해 둔 그림은 이 창에서 Ctrl+V로 붙여 넣어도 돼요">✂️ 화면 캡처</button>
     <label class="btn" id="mkAudioBtn" title="노래 음원 파일(mp3·m4a·wav·영상 파일)을 올리면 드럼만 골라 듣고 악보로 그려 줘요. 유튜브 주소는 유튜브가 소리를 못 가져가게 막아 둬서 안 돼요">🎧 노래에서 드럼 따기<input type="file" id="mkAudio" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4,.mov,.webm" hidden></label>
+    </div>
     <button class="btn primary" id="mkDone">완성하고 열기</button>
     <button class="btn sq" id="mkClose" title="닫기 (만든 내용은 이 브라우저에 임시 보관)">✕</button>
   </div>
   <div class="mktools">
+    <div class="mkscroll"><!-- 휴대폰: 옆으로 밀어 보는 한 줄 -->
     <span class="lbl">길이</span>
     <button class="btn mkd" data-d="16" title="온음표">𝅝 온</button><button class="btn mkd" data-d="8" title="2분음표">𝅗𝅥 2분</button><button class="btn mkd" data-d="4" title="4분음표">♩ 4분</button><button class="btn mkd" data-d="2" title="8분음표">♪ 8분</button><button class="btn mkd" data-d="1" title="16분음표">𝅘𝅥𝅯 16분</button><button class="btn mkd" data-d="0.5" title="32분음표 — 넓힌 마디(↔ 마디 넓게)에서만">𝅘𝅥𝅰 32분</button>
     <button class="btn" id="mkDot" title="점음표 (길이 1.5배)">· 점</button>
@@ -558,6 +684,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <label class="btn" id="mkPhoto1Btn" title="고른 마디 하나만 사진(그 마디를 잘라 낸 사진)에서 읽어 넣어요. 넣고 나면 다음 마디가 골라져요">📷 이 마디만 사진으로<input type="file" id="mkPhoto1" accept="image/*,application/pdf,.pdf" hidden></label>
     <button class="btn" id="mkRs" title="고른 마디 앞에 도돌이표 시작">‖: 시작</button><button class="btn" id="mkRe" title="고른 마디 뒤에 도돌이표 끝">:‖ 끝</button>
     <button class="btn" id="mkUndo" title="되돌리기 (Ctrl+Z)">↶</button>
+    </div>
     <span class="tip" id="mkTip"></span>
   </div>
   <div class="mkwrap"><div class="mkcanv" id="mkCanvWrap"><canvas id="mkCanvas"></canvas><canvas id="mkOver"></canvas></div></div>
@@ -1727,8 +1854,9 @@ const sfDia=(inst,p)=>(inst==='bass'?26:38)-p;               // 온음 번호 (�
 const sfMidi=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7)+7)%7;return 12*(o+1)+[0,2,4,5,7,9,11][l]+(acc||0);};
 const sfPitchName=(inst,p,acc)=>{const d=sfDia(inst,p),o=Math.floor(d/7),l=((d%7)+7)%7;
   return '도레미파솔라시'[l]+(acc>0?'♯':acc<0?'♭':'')+` (${'CDEFGAB'[l]}${acc>0?'#':acc<0?'b':''}${o})`;};
-function renderSF(mk,sf,mode){
-  const sp=20,W=2000,X0=150,X1=1850,MPL=4,slots=sf.beats*4,drum=sf.inst==='drum',edit=mode==='edit';
+function renderSF(mk,sf,mode,opt){
+  // opt.narrow(편집기·휴대폰): 폭 800에 한 줄 한 마디 → 화면에 크게 보여 손가락으로 누르기 쉬움
+  const nar=mode==='edit'&&opt&&opt.narrow,sp=20,W=nar?800:2000,X0=nar?40:150,X1=nar?770:1850,MPL=nar?1:4,slots=sf.beats*4,drum=sf.inst==='drum',edit=mode==='edit';
   const SYS=drum?290:300,   // 드럼: 위 기둥 끝의 하이햇 o/+ 표시가 윗줄 발 기둥과 겹치지 않게
 nM=Math.max(1,sf.measures.length);
   // 마디 폭 w(1~4배, 편집기 '↔ 넓게'): 한 줄에 폭 합이 4가 넘지 않게 채움. 마지막이 아닌 줄은 줄 끝까지 맞춤
@@ -2071,6 +2199,7 @@ async function loadFiles(list,saved){
   $('#busy').classList.remove('show');
 }
 async function loadPdf(f,out){
+  for(let i=0;i<150&&!window.pdfjsLib;i++)await new Promise(r=>setTimeout(r,100));   // defer로 늦게 받는 PDF 엔진을 최대 15초 기다림
   if(!window.pdfjsLib)throw new Error('PDF 엔진을 불러오지 못했어요');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
@@ -2093,8 +2222,25 @@ function loadImage(f){
 // pre: 사이트에서 만든 악보처럼 줄·마디 위치를 이미 아는 경우 쪽별 systems 목록 (그림 인식을 건너뜀)
 const txtCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};   // 글자 지시 읽기용 (글꼴로 후보 글자를 그려 비교)
 const DNC=new Map();   // 사진 악보에서 읽은 드럼 음표 → 16분 칸 계산 결과 캐시 (readMeasure)
+// 휴대폰·태블릿: 다 읽은 쪽 그림(2000px 캔버스 — 쪽마다 ~23MB)을 JPEG 그림으로 바꿔 메모리를 줄임.
+//   아이폰 사파리는 캔버스 합계 한도(약 384MB)를 넘으면 쪽이 하얗게 사라짐. <img>는 화면 밖에 있으면 브라우저가 풀어 둠
+async function slimPages(){
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  const pages=S.pages;
+  for(const pg of pages){
+    if(S.pages!==pages)return;   // 그새 다른 악보를 열었으면 그만
+    const c=pg.canvas;if(!(c instanceof HTMLCanvasElement))continue;
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!b||S.pages!==pages)return;
+    const img=new Image(),u=URL.createObjectURL(b);img.src=u;img.alt='';
+    try{await img.decode();}catch(e){URL.revokeObjectURL(u);continue;}
+    if(S.pages!==pages){URL.revokeObjectURL(u);return;}
+    c.replaceWith(img);pg.canvas=img;c.width=c.height=0;
+    await new Promise(r=>setTimeout(r,40));
+  }
+}
 async function setPages(canvases,pre){
   stopAll();Cur.id=null;Cur.dirty=false;Cur.filesChanged=false;S.srcFiles=null;S.created=null;updateCreatedUI();
+  S.pages.forEach(pg=>{if(pg.canvas instanceof HTMLImageElement)URL.revokeObjectURL(pg.canvas.src);});
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();
   let dmode={};   // 글자 지시(Half Open 등)는 다음 쪽으로 이어짐
   for(let i=0;i<canvases.length;i++){
@@ -2120,6 +2266,7 @@ async function setPages(canvases,pre){
   const tot=S.measures.length,reps=S.measures.filter(m=>m.repEnd).length;
   updateCreatedUI();
   Ads.opened(); // 새 회원·일반 등급: 악보 2개 열 때마다 광고
+  setTimeout(slimPages,1500);
   if(pre)return;
   // 피아노(음높이) 악보를 읽었으면 악보 소리를 켜 둠 — 재생하면 사이트가 피아노로 쳐 줌 (🔊로 끔)
   const np=hasReadPiano()?pianoReadMidis().length:0;
@@ -3287,6 +3434,7 @@ async function saveScore(){
 async function goHome(){
   if(Cur.id&&Cur.dirty&&Auth.id)await saveScore(); // 저장해 둔 악보의 바뀐 편집은 자동으로 저장
   stopAll();Cur.id=null;Cur.dirty=false;S.srcFiles=null;S.created=null;updateCreatedUI();
+  S.pages.forEach(pg=>{if(pg.canvas instanceof HTMLImageElement)URL.revokeObjectURL(pg.canvas.src);});
   S.pages=[];S.systems=[];S.pos=0;S.spread=-1;pagesEl.innerHTML='';DNC.clear();hl.rect.remove();hl.head.remove();
   rebuild();updateStatus();updateSaveBtn();
   $('#empty').classList.remove('hide');renderSaved();
@@ -4156,7 +4304,7 @@ const pianoReadMidis=()=>S.systems.flatMap(sy=>sy.excluded||sy.dn||!sy.pn?[]:sy.
 function pianoFit(){
   const ms=S.created&&S.created.sf.inst!=='drum'?S.created.byMeasure.flat().filter(n=>n.p!=null).map(n=>sfMidi(S.created.sf.inst,n.p,n.acc)):hasReadPiano()?pianoReadMidis():[];
   if(!ms.length)return;let best=Piano.base,bc=-1;
-  for(let b=24;b<=72;b+=12){const c=ms.filter(m=>m>=b&&m<=b+36).length;if(c>bc){bc=c;best=b;}}
+  const sp=pnSpan();for(let b=24;b<=72;b+=12){const c=ms.filter(m=>m>=b&&m<=b+sp).length;if(c>bc){bc=c;best=b;}}
   if(best!==Piano.base){Piano.base=best;if($('#pnKeys').children.length)buildPiano();}
 }
 const playsDrum=()=>S.created?S.created.sf.inst==='drum':hasReadNotes();
@@ -4194,16 +4342,19 @@ function noteSchedule(){
 // ---------- 가상 피아노 (#piano): 눌러서 치기·재생 불빛·치면서 악보 그리기·MIDI 건반 ----------
 //   건반 3옥타브(◀▶로 옮김). 컴퓨터 자판 A W S E D F T G Y H U J K O L P ; = 가운데 옥타브 도~미
 const Piano={on:false,base:48,held:{},ptr:{},key:''};
+// 휴대폰(좁은 화면)은 2옥타브 — 3옥타브면 흰 건반이 손가락보다 좁음(15px)
+const pnSpan=()=>matchMedia('(max-width:640px)').matches?24:36;
+window.addEventListener('resize',()=>{if($('#pnKeys').children.length&&Piano.span!==pnSpan())buildPiano();});
 const PN_KEYS={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15,Semicolon:16};
 const pnName=m=>['도','도♯','레','레♯','미','파','파♯','솔','솔♯','라','라♯','시'][m%12]+(Math.floor(m/12)-1);
 function buildPiano(){
-  const box=$('#pnKeys');box.innerHTML='';const whites=[];
-  for(let m=Piano.base;m<=Piano.base+36;m++)if(![1,3,6,8,10].includes(m%12))whites.push(m);
+  const box=$('#pnKeys');box.innerHTML='';const whites=[],SP=Piano.span=pnSpan();
+  for(let m=Piano.base;m<=Piano.base+SP;m++)if(![1,3,6,8,10].includes(m%12))whites.push(m);
   const W=100/whites.length;
   whites.forEach((m,i)=>{const k=document.createElement('div');k.className='pk w';k.dataset.m=m;k.style.left=(i*W)+'%';k.style.width=W+'%';
     if(m%12===0)k.innerHTML=`<span>${pnName(m)}</span>`;box.append(k);
-    if([0,2,5,7,9].includes(m%12)&&m+1<=Piano.base+36){const b=document.createElement('div');b.className='pk b';b.dataset.m=m+1;b.style.left=((i+1)*W-W*.3)+'%';b.style.width=(W*.6)+'%';box.append(b);}});
-  $('#pnRange').textContent=`${pnName(Piano.base)}~${pnName(Piano.base+36)}`;
+    if([0,2,5,7,9].includes(m%12)&&m+1<=Piano.base+SP){const b=document.createElement('div');b.className='pk b';b.dataset.m=m+1;b.style.left=((i+1)*W-W*.3)+'%';b.style.width=(W*.6)+'%';box.append(b);}});
+  $('#pnRange').textContent=`${pnName(Piano.base)}~${pnName(Piano.base+SP)}`;
 }
 function pianoLight(m,on){const el=document.querySelector(`#pnKeys .pk[data-m="${m}"]`);if(el)el.classList.toggle('hit',on);}
 function pianoFlash(m,sec){const el=document.querySelector(`#pnKeys .pk[data-m="${m}"]`);if(!el)return;el.classList.add('hit');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hit'),Math.max(120,Math.min(1500,(sec||.15)*1000)));}
@@ -4288,8 +4439,12 @@ function mkTools(){
     :MK.sf.inst==='drum'?'오선을 누르면 높이에 맞는 북·심벌이 들어가요 (윗줄 위=하이햇, 셋째 칸=스네어, 아래쪽=베이스, × 림샷을 켜면 스네어 자리에 림샷, o 오픈·+ 클로즈를 켜면 하이햇에 표시) · 같은 자리를 또 누르면 지워져요 · 마디를 고르고 ↔ 마디 넓게를 누르면 넓어지고 32분음표 칸이 생겨요'
     :'오선을 누르면 음표가 들어가요 · ♯/♭을 켜고 누르면 임시표 · 같은 자리를 또 누르면 지워져요 · 마디를 고르고 ↔ 마디 넓게를 누르면 넓어지고 32분음표 칸이 생겨요';
 }
+const mkNarrowNow=()=>matchMedia('(max-width:640px)').matches&&MK.sf.measures.length<=64;
+window.addEventListener('resize',()=>{if(!$('#maker').classList.contains('hide')&&MK.sf&&MK.narrow!==mkNarrowNow())mkRender();});
 function mkRender(){
-  const r=renderSF(mkCanvas,MK.sf,'edit'),src=r.canvases[0],cv=$('#mkCanvas'),ov=$('#mkOver');
+  // 휴대폰(좁은 화면)은 한 줄 한 마디로 크게 — 마디가 아주 많으면(64↑) 캔버스가 너무 길어져(아이폰 한도) 예전 배치
+  MK.narrow=mkNarrowNow();
+  const r=renderSF(mkCanvas,MK.sf,'edit',{narrow:MK.narrow}),src=r.canvases[0],cv=$('#mkCanvas'),ov=$('#mkOver');
   cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);ov.width=src.width;ov.height=src.height;
   MK.lay=r;mkOverlay();
   if(!MK.keep){try{localStorage.setItem('scoreflip-draft',JSON.stringify(MK.sf));}catch(e){}} // 만들던 것은 이 브라우저에 임시 보관
@@ -4743,6 +4898,24 @@ $('#demoBtn').addEventListener('click',async()=>{$('#busy').classList.add('show'
 $('#demoDrum').addEventListener('click',async()=>{$('#busy').classList.add('show');await new Promise(r=>setTimeout(r,30));
   await setPages(makeExample((w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},'drum'));$('#busy').classList.remove('show');});
 $('#play').addEventListener('click',togglePlay);
+// ── 휴대폰 ☰ 메뉴: 재생·BPM 말고 나머지 버튼은 메뉴 판 안에 ──
+{const hd=document.querySelector('header'),mb=$('#mmBtn'),mm=$('#hmore');
+  const setOpen=o=>{hd.classList.toggle('mopen',o);mb.setAttribute('aria-expanded',o?'true':'false');if(o)mm.scrollTop=0;};
+  window.closeMenu=()=>setOpen(false);
+  mb.addEventListener('click',e=>{e.stopPropagation();setOpen(!hd.classList.contains('mopen'));});
+  // 다른 창을 여는 버튼은 누르면 메뉴를 닫음 (켜고 끄는 버튼·고르기 칸은 그대로 열어 둠)
+  const CLOSE=['backBtn','saveBtn','shareBtn','makeBtn','editBtn','fsBtn','rotBtn','kitBtn','pianoBtn','acctBtn','adminBtn','chatBtn','songTgl'];
+  mm.addEventListener('click',e=>{const b=e.target.closest('button,label.btn');if(b&&(CLOSE.includes(b.id)||b.htmlFor==='file'))setTimeout(closeMenu,0);});
+  document.addEventListener('pointerdown',e=>{if(hd.classList.contains('mopen')&&!hd.contains(e.target))closeMenu();},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hd.classList.contains('mopen'))closeMenu();});
+  // 메뉴 안 '탭'은 머리줄의 탭 버튼과 똑같이
+  $('#tapM').addEventListener('click',()=>$('#tap').click());
+  // 노래 줄 보이기/숨기기
+  const sgLbl=()=>{$('#songTgl').textContent=document.body.classList.contains('msong')?'🎵 노래 줄 숨기기':'🎵 노래 줄 보이기 (유튜브·파일·볼륨·싱크)';};
+  $('#songTgl').addEventListener('click',()=>{document.body.classList.toggle('msong');sgLbl();});sgLbl();
+  // 메뉴 안에 알릴 것(저장 안 한 바뀜·새 신고)이 있으면 ☰에 점
+  const dot=()=>{const sv=$('#saveBtn'),rb=$('#repBadge');mb.querySelector('.mdot').classList.toggle('hide',!((sv.classList.contains('dirty')&&!sv.classList.contains('hide'))||!rb.classList.contains('hide')));};
+  const mo=new MutationObserver(dot);for(const el of [$('#saveBtn'),$('#repBadge')])mo.observe(el,{attributes:true,attributeFilter:['class']});dot();}
 $('#rew').addEventListener('click',()=>{
   if(synced()){M.seek(SG.songStart);S.pos=SG.startPos;drawHL();follow(true);updateStatus();return;}
   if(songOn()){S.pos=0;drawHL();follow(true);updateStatus();updateSongInfo();return;}
