@@ -113,6 +113,12 @@ body.edit .edithint{display:flex}
 #practBar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:6px 12px;background:#12314d;color:#d4e8ff;border-bottom:1px solid #24557f;font-size:13.5px}
 #practBar b{color:#fff}#prInfo{flex:1 1 180px;font-weight:500}
 #practBar .prctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#practBar .seg{display:inline-flex;align-items:center;gap:0}
+#practBar .seg .lbl{margin-right:5px;color:#a9c8ea}
+#practBar .seg .btn{border-radius:0;margin-left:-1px;padding:5px 11px}
+#practBar .seg .btn:first-of-type{border-radius:8px 0 0 8px}#practBar .seg .btn:last-child{border-radius:0 8px 8px 0}
+#practBar .seg .btn.on{background:#2f8cff;border-color:#2f8cff;color:#fff;position:relative}
+.prmark.other.chd{stroke:rgba(120,90,200,.8)}
 #practBar.bad{animation:prbad .4s ease-out}
 @keyframes prbad{0%{background:#7a2416}100%{background:#12314d}}
 .prmark{fill:rgba(47,140,255,.16);stroke:#2f8cff;pointer-events:none}
@@ -611,7 +617,8 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
 </div>
 <div id="practBar" class="hide">
   <b>🎯 연습</b><span id="prInfo"></span>
-  <span class="prctl"><select id="prHand" title="연습할 손"><option value="all">양손</option><option value="r">오른손</option><option value="l">왼손</option></select>
+  <span class="prctl"><span class="seg" id="prHandSeg" title="연습할 손 — 고르지 않은 손은 사이트가 쳐 줘요"><button class="btn" data-h="all">양손</button><button class="btn" data-h="r">오른손</button><button class="btn" data-h="l">왼손</button></span>
+  <span class="seg" id="prPartSeg" title="오른손에서 연습할 부분 — 멜로디 = 맨 위 음, 화음 = 그 아래 반주 음"><span class="lbl">오른손:</span><button class="btn" data-p="all">전부</button><button class="btn" data-p="mel">멜로디</button><button class="btn" data-p="chd">화음</button></span>
   <label class="lbl" id="prOctW" title="음 이름만 맞으면 옥타브는 달라도 넘어감 (건반이 짧을 때)"><input type="checkbox" id="prOct"> 옥타브 상관없이</label>
   <button class="btn sq" id="prPrev" title="앞 음으로">◀</button><button class="btn sq" id="prNext" title="이 음 건너뛰기">▶</button>
   <span id="prScore" class="lbl"></span><button class="btn" id="prEnd">끝내기</button></span>
@@ -4442,7 +4449,9 @@ function setKit(on){Kit.on=on;$('#kit').classList.toggle('hide',!on);$('#kitBtn'
 //   악보의 다음 음(화음)을 맞게 칠 때까지 기다렸다가 넘어감. MIDI 건반·전자 드럼·가상 피아노/드럼·컴퓨터 자판 모두.
 //   칠 음은 악보에 파란 동그라미 + 건반·북에 파란 불. 한 손만 연습하면 다른 손 음은 사이트가 쳐 주고 넘어감
 var PR={on:false};
-const PRS={hand:'all',oct:false};   // 고른 손·옥타브 무시 (연습을 다시 켜도 그대로)
+const PRS={hand:'all',part:'all',oct:false};   // 고른 손·오른손 부분·옥타브 무시 (이 브라우저에 기억)
+try{Object.assign(PRS,JSON.parse(localStorage.getItem('scoreflip-pract')||'{}'));}catch(e){}
+const prSave=()=>{try{localStorage.setItem('scoreflip-pract',JSON.stringify(PRS));}catch(e){}};
 const DR_NAME={kick:'베이스',snare:'스네어',rim:'림샷',hihat:'하이햇',hhopen:'오픈 HH',hhhalf:'하프 HH',hhpedal:'HH 페달',crash:'크래시',ride:'라이드',tom1:'하이 탐',tom2:'미드 탐',floor:'플로어 탐'};
 const drN=k=>k==='hhopen'||k==='hhhalf'?'hihat':k==='rim'?'snare':k;   // 하이햇 열림·닫힘, 림샷·스네어는 같은 것으로 봐 줌
 const prNorm=v=>PR.kind==='drum'?drN(v):PRS.oct?((v%12)+12)%12:v;
@@ -4468,9 +4477,17 @@ function practSteps(j){
     if(!by.has(n.t))by.set(n.t,{t:n.t,d:n.d||1,ns:[]});const g=by.get(n.t);g.d=Math.min(g.d,n.d||1);
     if(!g.ns.some(o=>o.v===v&&o.hand===hand))g.ns.push({v,hand,cx,cy,pg,sp,d:n.d||1});
   }
-  const out=[...by.values()].sort((a,b)=>a.t-b.t);PR.cache.set(j,out);return out;
+  const out=[...by.values()].sort((a,b)=>a.t-b.t);
+  // 오른손 멜로디 고르기: 그 순간 오른손의 맨 위 음. 단, 앞 멜로디 음이 아직 울리는 중인데 그보다 낮은 음이면 반주(화음)
+  if(PR.kind!=='drum'){const pv=PR.cache.get(j-1);let prev=pv&&pv.melEnd?{...pv.melEnd}:null;
+    for(const g of out){const rh=g.ns.filter(o=>o.hand==='r');if(!rh.length)continue;
+      const top=rh.reduce((a,b)=>b.v>a.v?b:a);
+      if(!(prev&&prev.end>g.t+1e-6&&top.v<prev.v)){top.mel=true;prev={v:top.v,end:g.t+top.d};}}
+    out.melEnd=prev?{v:prev.v,end:prev.end-noteSlots()}:null;}
+  PR.cache.set(j,out);return out;
 }
-const prInHand=o=>PRS.hand==='all'||o.hand===PRS.hand;
+// 내가 칠 음인지: 손(양손·오른손·왼손 / 드럼은 전부·손·발) + 오른손 부분(전부·멜로디·화음)
+const prInHand=o=>(PRS.hand==='all'||o.hand===PRS.hand)&&(PR.kind==='drum'||o.hand!=='r'||PRS.part==='all'||(PRS.part==='mel')===!!o.mel);
 function practFirstK(j,fr){const st=practSteps(j),sl=noteSlots();let k=st.findIndex(s=>s.t>=fr*sl-0.01);return k<0?st.length:k;}
 function practStart(pref){
   if(PR.on){practStop();return;}
@@ -4482,9 +4499,10 @@ function practStart(pref){
   if(kind==='drum')setKit(true);else setPiano(true);
   $('#practBar').classList.remove('hide');document.body.classList.add('practicing');
   ['#practBtn','#pnPract','#kitPract'].forEach(id=>$(id).classList.add('on'));
-  const hs=$('#prHand'),lab=kind==='drum'?['전부','손만','발만']:['양손','오른손','왼손'];
-  [...hs.options].forEach((o,i)=>o.textContent=lab[i]);hs.value=PRS.hand;
-  hs.classList.toggle('hide',kind==='piano'&&!!S.created);if(kind==='piano'&&S.created)PRS.hand='all';
+  const lab=kind==='drum'?['전부','손만','발만']:['양손','오른손','왼손'];
+  document.querySelectorAll('#prHandSeg button').forEach((b,i)=>b.textContent=lab[i]);
+  $('#prHandSeg').classList.toggle('hide',kind==='piano'&&!!S.created);if(kind==='piano'&&S.created)PRS.hand='all';   // 만든 멜로디 악보는 한 단
+  prSegUI();
   $('#prOctW').classList.toggle('hide',kind==='drum');$('#prOct').checked=PRS.oct;
   const n=NO(),p=S.pos>=n-0.001?0:S.pos,j=Math.floor(p);
   practGo(j,practFirstK(j,p-j),true);
@@ -4516,11 +4534,13 @@ function practRender(first){
   PR.marks.forEach(e=>e.remove());PR.marks=[];
   for(const o of st.ns){if(o.cx==null||o.cy==null||!S.pages[o.pg])continue;
     const c=document.createElementNS(NS,'circle'),me=prInHand(o);
-    Object.entries({cx:o.cx,cy:o.cy,r:o.sp*0.95,class:me?'prmark':'prmark other'}).forEach(([a,v])=>c.setAttribute(a,v));
+    Object.entries({cx:o.cx,cy:o.cy,r:o.sp*0.95,class:me?'prmark':'prmark other'+(PR.kind!=='drum'&&o.hand==='r'&&!o.mel?' chd':'')}).forEach(([a,v])=>c.setAttribute(a,v));
     c.style.strokeWidth=o.sp*(me?.22:.12);c._v=prNorm(o.v);S.pages[o.pg].svg.append(c);PR.marks.push(c);}
   practLights(need);
-  const mi=S.order[PR.j],nm=v=>PR.kind==='drum'?DR_NAME[v]||v:pnName(v);
-  $('#prInfo').textContent=`${mi+1}마디 · `+(need.length?'칠 음: '+[...new Set(need.map(o=>nm(o.v)))].join(' · '):(PR.kind==='drum'?(PRS.hand==='r'?'발':'손')+' 차례 — 사이트가 쳐 줘요':(PRS.hand==='r'?'왼손':'오른손')+' 차례 — 사이트가 쳐 줘요'));
+  // 음 이름: ♭조(조표가 ♭)면 시♭처럼 ♭로 (악보에 적힌 것과 같게)
+  const mi=S.order[PR.j],sy0=S.systems[S.measures[mi]?.s],flat=((sy0&&sy0.pn&&sy0.pn[0]&&sy0.pn[0].info&&sy0.pn[0].info.key)||0)<0;
+  const nm=v=>PR.kind==='drum'?DR_NAME[v]||v:flat?['도','레♭','레','미♭','미','파','솔♭','솔','라♭','라','시♭','시'][v%12]+(Math.floor(v/12)-1):pnName(v);
+  $('#prInfo').textContent=`${mi+1}마디 · `+(need.length?'칠 음: '+[...new Set(need.map(o=>nm(o.v)))].join(' · '):prOtherName(st.ns)+' 차례 — 사이트가 쳐 줘요');
   $('#prScore').textContent=`✔ ${PR.ok} · ✘ ${PR.bad}`;
   // 가상 건반에 안 보이는 음 (양손 음역이 3옥타브보다 넓을 때) — MIDI 건반이면 상관없음
   if(PR.kind!=='drum'&&Piano.on&&!PRS.oct&&!(Midi.acc&&Midi.names.length)){const out=need.filter(o=>o.v<Piano.base||o.v>Piano.base+pnSpan());
@@ -5031,8 +5051,20 @@ $('#kitPract').addEventListener('click',()=>practStart('drum'));
 $('#prEnd').addEventListener('click',()=>practStop());
 $('#prNext').addEventListener('click',()=>{if(PR.on)practGo(PR.j,PR.k+1);});
 $('#prPrev').addEventListener('click',practBack);
-$('#prHand').addEventListener('change',e=>{PRS.hand=e.target.value;if(PR.on)practRender();});
-$('#prOct').addEventListener('change',e=>{PRS.oct=e.target.checked;if(PR.on)practRender();});
+// 손·부분 고르기 (누르면 그 자리에서 바로 바뀜)
+function prSegUI(){
+  document.querySelectorAll('#prHandSeg button').forEach(b=>b.classList.toggle('on',b.dataset.h===PRS.hand));
+  document.querySelectorAll('#prPartSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===PRS.part));
+  $('#prPartSeg').classList.toggle('hide',PR.kind==='drum'||PRS.hand==='l');
+}
+const prOtherName=ns=>{const hs=new Set(ns.map(o=>o.hand));
+  if(PR.kind==='drum')return hs.has('l')&&!hs.has('r')?'발':hs.has('r')&&!hs.has('l')?'손':'다른 부분';
+  if(hs.has('l')&&!hs.has('r'))return '왼손';
+  const r=PRS.part==='mel'?'오른손 화음':PRS.part==='chd'?'오른손 멜로디':'오른손';
+  return hs.has('r')&&!hs.has('l')?r:'다른 손';};
+document.querySelectorAll('#prHandSeg button').forEach(b=>b.addEventListener('click',()=>{PRS.hand=b.dataset.h;prSave();prSegUI();if(PR.on)practRender();}));
+document.querySelectorAll('#prPartSeg button').forEach(b=>b.addEventListener('click',()=>{PRS.part=b.dataset.p;prSave();prSegUI();if(PR.on)practRender();}));
+$('#prOct').addEventListener('change',e=>{PRS.oct=e.target.checked;prSave();if(PR.on)practRender();});
 $('#mkRec').addEventListener('click',()=>mkRecToggle());
 $('#mkMidi').addEventListener('click',midiConnect);
 $('#mkKit').addEventListener('click',()=>setKit(!Kit.on));
