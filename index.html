@@ -2388,6 +2388,7 @@ function drawOverlays(){
       rebuild();});
     pg.chips.append(chip);
   });
+  arrDraw();   // 61건반 편곡 표시
   drawHL();
 }
 // 드럼 단이 여러 개(1절·2절)인 줄: 연주 순서 j번째 자리에서 칠 단의 위아래. 단이 모자라면 마지막 단
@@ -4324,8 +4325,58 @@ function readPiano(mi){
 function notesAt(j){
   if(S.created)return S.created.byMeasure[S.order[j]]||[];
   const mi=S.order[j];if(mi==null)return [];
-  const sy=S.systems[S.measures[mi]?.s];if(sy&&sy.pn&&!sy.dn)return readPiano(mi);
+  const sy=S.systems[S.measures[mi]?.s];if(sy&&sy.pn&&!sy.dn)return arrOn()?arrApply(mi):readPiano(mi);   // 61건반이면 편곡한 음
   return readMeasure(mi,(S.pass&&S.pass[j])||0,0);
+}
+// ---------- 61건반 편곡 (사진·PDF 피아노 악보) ----------
+//   61건반(도2~도7) 밖 음이 있으면 그 손(단)의 그 마디 전체를 한 옥타브(두 옥타브) 옮김 — 음 하나만 옮기면 선율 모양이 깨져서.
+//   단마다 마디를 차례로 보며(동적 계획법) 옮기는 양은 적게, 옮김이 자주 바뀌지 않게(이어지는 구간은 같이) 고름.
+//   재생 소리·건반 불빛·연습하기가 모두 이 음을 씀(notesAt). 악보엔 '↓옥타브' 표시(arrDraw)
+const ARR={ms:null,sl:0,map:null,out:new Map(),n:0};
+const arrOn=()=>Piano.size==='61'&&!S.created&&hasReadPiano();
+function arrMap(){
+  if(ARR.ms===S.measures&&ARR.sl===noteSlots()&&ARR.map)return ARR.map;
+  const map=new Map(),nM=S.measures.length,LO=36,HI=96,KS=[-24,-12,0,12,24];
+  const per=[],otm=[];for(let mi=0;mi<nM;mi++){const by={};for(const x of readPiano(mi)){const k=x.s||0;(by[k]||(by[k]=[])).push(x.m);}per.push(by);otm.push(arrOtt(mi));}
+  const nS=Math.max(0,...per.flatMap(o=>Object.keys(o).map(Number)))+1;
+  for(let st=0;st<nS;st++){
+    // cost[mi][ki]: 옮김 크기 + 바뀜 벌점, 건반 밖 음은 큰 벌점
+    let prev=KS.map(k=>k===0?0:Infinity),back=[];
+    for(let mi=0;mi<nM;mi++){const ms=per[mi][st]||[],cur=[],bk=[];
+      for(let ki=0;ki<KS.length;ki++){const k=KS[ki],out=ms.filter(m=>m+k<LO||m+k>HI).length;
+        // 악보의 8va 구간(오른손)에서 한 옥타브 내리기 = '8va 없이' — 자연스러워서 거의 공짜 → 8va 구간 하나는 통째로 같이 옮김
+        const own=ms.length?(st===0&&k===-12&&otm[mi]?0.15:Math.abs(k)/12)+out*6:(k===0?0:0.05);   // 음 없는 마디는 앞 옮김을 그대로 이어 가도 됨
+        let best=Infinity,bi=2;for(let pi=0;pi<KS.length;pi++){const v=prev[pi]+(pi!==ki?(ms.length?0.6:0.3):0);if(v<best){best=v;bi=pi;}}
+        cur.push(best+own);bk.push(bi);}
+      back.push(bk);prev=cur;}
+    let ki=prev.indexOf(Math.min(...prev));
+    for(let mi=nM-1;mi>=0;mi--){if(KS[ki]&&(per[mi][st]||[]).length)map.set(mi+':'+st,KS[ki]);ki=back[mi][ki];}
+  }
+  ARR.ms=S.measures;ARR.sl=noteSlots();ARR.map=map;ARR.out=new Map();ARR.n=map.size;return map;
+}
+// 이 마디가 악보의 8va 구간에 걸치는지 (오른손 단)
+function arrOtt(mi){const m=S.measures[mi],sy=m&&S.systems[m.s];if(!sy)return false;const sp=sy.sp;
+  return ((sy.pn&&sy.pn[0]&&sy.pn[0].info&&sy.pn[0].info.ott)||[]).some(o=>o.x0<m.x1-sp&&o.x1>m.x0+sp);}
+function arrApply(mi){
+  const map=arrMap();if(ARR.out.has(mi))return ARR.out.get(mi);
+  const r=readPiano(mi),o=r.map(x=>{const k=map.get(mi+':'+(x.s||0))||0;return k?{...x,m:x.m+k,sh:k}:x;});o.cost=r.cost;ARR.out.set(mi,o);return o;
+}
+// 악보 위 표시: 옮긴 마디의 그 단을 연보라 상자로 감싸고 오른쪽 위에 이름표 ('8va 없이' / '↓옥타브' 등)
+function arrLabel(k,up,ot){return up&&k===-12&&ot?'8va 없이':(k<0?'↓':'↑')+(Math.abs(k)>12?'2옥타브':'옥타브')+(k<0?' 낮게':' 높게');}
+function arrDraw(){
+  document.querySelectorAll('.arrmark').forEach(e=>e.remove());
+  if(!arrOn())return;const map=arrMap();
+  for(const [key,k] of map){const [mi,st]=key.split(':').map(Number),m=S.measures[mi],sy=m&&S.systems[m.s];if(!sy||!S.pages[sy.page])continue;
+    const sp=sy.sp,stf=(sy.staves&&sy.staves[st])||sy,up=st===0,svg=S.pages[sy.page].svg;
+    const ot=up&&arrOtt(mi);   // 이 마디가 악보의 8va 구간
+    const g=el('g',{class:'arrmark'}),y0=stf.top-sp*1.1,y1=stf.bottom+sp*1.1;
+    g.append(el('rect',{x:m.x0+sp*.15,y:y0,width:m.x1-m.x0-sp*.3,height:y1-y0,rx:sp*.4,fill:'rgba(122,79,208,.08)',stroke:'#7a4fd0','stroke-width':sp*.12,'stroke-dasharray':`${sp*.55} ${sp*.35}`}));
+    const txt=arrLabel(k,up,ot)+(up?'':' (왼손)'),fs=sp*1.7,w=txt.length*fs*0.78+sp*.8,x=m.x1-sp*.3-w,y=y0-fs*1.05;
+    g.append(el('rect',{x,y,width:w,height:fs*1.15,rx:sp*.35,fill:'#7a4fd0'}));
+    const t=el('text',{x:x+w/2,y:y+fs*.9,'font-size':fs,fill:'#fff','text-anchor':'middle','font-family':'"Noto Sans KR",sans-serif','font-weight':'700'});
+    t.textContent=txt;
+    const tt=el('title',{});tt.textContent=`61건반에 맞게: 이 마디 ${up?'오른손':'왼손'}은 ${ot&&k===-12?'8va 표시를 빼고 (적힌 음 그대로)':Math.abs(k)/12+'옥타브 '+(k<0?'낮게':'높게')} 쳐요`;
+    g.append(t,tt);svg.append(g);}
 }
 const hasReadNotes=()=>!S.created&&(S.hasRN??=S.systems.some(sy=>!sy.excluded&&sy.dn&&sy.dn.some(L=>L.some(m=>m.cols&&m.cols.some(c=>c.ns.length)))));
 const readNoteCount=()=>S.systems.reduce((a,sy)=>a+(sy.excluded||!sy.dn?0:sy.dn.reduce((b,L)=>b+L.reduce((c,m)=>c+(m.cols||[]).reduce((d,q)=>d+q.ns.length,0),0),0)),0);
@@ -4458,8 +4509,9 @@ const pnOct=d=>{const sc=$('#pnScroll'),w=document.querySelector('#pnKeys .pk.w'
 $('#pnDown').addEventListener('click',()=>{if(pnBig())return pnOct(-1);if(Piano.base<=24)return;Piano.base-=12;buildPiano();});
 $('#pnUp').addEventListener('click',()=>{if(pnBig())return pnOct(1);if(Piano.base>=72)return;Piano.base+=12;buildPiano();});
 $('#pnSize').addEventListener('change',e=>{Piano.size=e.target.value;try{localStorage.setItem('scoreflip-keys',Piano.size);}catch(x){}
-  buildPiano();pianoFit();if(PR&&PR.on)practRender();
-  toast(pnBig()?`🎹 ${Piano.size}건반 (${pnName(pnRange()[0])}~${pnName(pnRange()[1])})`+(Piano.size==='61'?' — 건반 밖의 음은 한 옥타브 옮겨 보여 주고, 그렇게 쳐도 맞게 봐요':'')+' · ◀▶로 한 옥타브씩 밀기':'🎹 기본 건반 (◀▶로 옥타브 옮기기)',3500);});
+  buildPiano();pianoFit();ARR.map=null;if(PR&&PR.on)PR.cache=new Map();if(S.pages.length)drawOverlays();if(PR&&PR.on)practRender();
+  if(arrOn()){arrMap();if(ARR.n)setTimeout(()=>toast(`🎹 61건반에 맞게 바꿨어요 — ${ARR.n}마디(손별)를 옥타브 옮겼어요. 악보의 보라색 '↓옥타브' 표시대로 쳐요 (소리·불빛·연습 모두)`,5000),3600);}
+  toast(pnBig()?`🎹 ${Piano.size}건반 (${pnName(pnRange()[0])}~${pnName(pnRange()[1])})`+(Piano.size==='61'?' — 건반 밖으로 나가는 마디는 옥타브를 옮겨 맞춰요':'')+' · ◀▶로 한 옥타브씩 밀기':'🎹 기본 건반 (◀▶로 옥타브 옮기기)',3500);});
 $('#pianoBtn').addEventListener('click',()=>setPiano(!Piano.on));
 $('#pianoClose').addEventListener('click',()=>setPiano(false));
 $('#pnRec').addEventListener('click',()=>mkRecToggle('treble'));
@@ -4507,7 +4559,7 @@ function practSteps(j){
     else if(sy&&n.cx!=null){cx=n.cx;const st=PR.kind==='drum'?laneBox(sy,j):(sy.staves&&sy.staves[n.s||0])||sy;if(n.p!=null)cy=st.top+n.p*sy.sp/2;}
     const hand=PR.kind==='drum'?(sfDrumAt(n.p).foot?'l':'r'):(!cr&&(n.s||0)>=1?'l':'r');   // 드럼: 손 r·발 l / 피아노: 윗단 오른손·아랫단 왼손
     if(!by.has(n.t))by.set(n.t,{t:n.t,d:n.d||1,ns:[]});const g=by.get(n.t);g.d=Math.min(g.d,n.d||1);
-    if(!g.ns.some(o=>o.v===v&&o.hand===hand))g.ns.push({v,hand,cx,cy,pg,sp,d:n.d||1});
+    if(!g.ns.some(o=>o.v===v&&o.hand===hand))g.ns.push({v,hand,cx,cy,pg,sp,d:n.d||1,sh:n.sh||0});
   }
   const out=[...by.values()].sort((a,b)=>a.t-b.t);
   // 오른손 멜로디 고르기: 그 순간 오른손의 맨 위 음. 단, 앞 멜로디 음이 아직 울리는 중인데 그보다 낮은 음이면 반주(화음)
@@ -4574,6 +4626,7 @@ function practRender(first){
   const nm=v=>PR.kind==='drum'?DR_NAME[v]||v:flat?['도','레♭','레','미♭','미','파','솔♭','솔','라♭','라','시♭','시'][v%12]+(Math.floor(v/12)-1):pnName(v);
   $('#prInfo').textContent=`${mi+1}마디 · `+(need.length?'칠 음: '+[...new Set(need.map(o=>nm(o.v)))].join(' · '):prOtherName(st.ns)+' 차례 — 사이트가 쳐 줘요');
   $('#prScore').textContent=`✔ ${PR.ok} · ✘ ${PR.bad}`;
+  {const sh=need.find(o=>o.sh);if(sh)$('#prInfo').textContent+=` (61건반: 이 마디는 ${Math.abs(sh.sh)/12}옥타브 ${sh.sh<0?'낮게':'높게'} — 악보의 보라 상자)`;}
   if(PR.kind!=='drum'&&pnBig()&&!PRS.oct){const fo=need.filter(o=>pnFold(o.v)!==o.v);
     if(fo.length)$('#prInfo').textContent+=` (${Piano.size}건반 밖 → ${[...new Set(fo.map(o=>nm(pnFold(o.v))))].join(' · ')}로 쳐도 돼요)`;}
   // 가상 건반에 안 보이는 음 (양손 음역이 3옥타브보다 넓을 때) — MIDI 건반이면 상관없음
