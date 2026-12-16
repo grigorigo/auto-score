@@ -120,6 +120,8 @@ body.edit .edithint{display:flex}
 #practBar .seg .btn.on{background:#2f8cff;border-color:#2f8cff;color:#fff;position:relative}
 .prmark.other.chd{stroke:rgba(120,90,200,.8)}
 #practBar.bad{animation:prbad .4s ease-out}
+#prMic.on{background:#c8324a;border-color:#c8324a;color:#fff;box-shadow:0 0 0 calc(var(--lv,0)*7px) rgba(255,120,140,.45)}
+#prHeard{color:#ffd88a;min-width:0}#prHeard.ok{color:#8ff0a4}#prHeard.ng{color:#ff9aa8}
 @keyframes prbad{0%{background:#7a2416}100%{background:#12314d}}
 .prmark{fill:rgba(47,140,255,.16);stroke:#2f8cff;pointer-events:none}
 .prmark.other{fill:none;stroke:rgba(110,110,110,.75);stroke-dasharray:6 5}
@@ -623,6 +625,7 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
   <span class="prctl"><span class="seg" id="prHandSeg" title="연습할 손 — 고르지 않은 손은 사이트가 쳐 줘요"><button class="btn" data-h="all">양손</button><button class="btn" data-h="r">오른손</button><button class="btn" data-h="l">왼손</button></span>
   <span class="seg" id="prPartSeg" title="오른손에서 연습할 부분 — 멜로디 = 맨 위 음, 화음 = 그 아래 반주 음"><span class="lbl">오른손:</span><button class="btn" data-p="all">전부</button><button class="btn" data-p="mel">멜로디</button><button class="btn" data-p="chd">화음</button></span>
   <label class="lbl" id="prOctW" title="음 이름만 맞으면 옥타브는 달라도 넘어감 (건반이 짧을 때)"><input type="checkbox" id="prOct"> 옥타브 상관없이</label>
+  <button class="btn" id="prMic" title="진짜 피아노 소리를 마이크로 듣고 맞게 쳤는지 봐요 — 화음·옥타브·♯♭ 틀림까지 (사이트 소리가 섞이지 않게 이어폰 추천)">🎤 마이크</button><span id="prHeard" class="lbl"></span>
   <button class="btn sq" id="prPrev" title="앞 음으로">◀</button><button class="btn sq" id="prNext" title="이 음 건너뛰기">▶</button>
   <span id="prScore" class="lbl"></span><button class="btn" id="prEnd">끝내기</button></span>
 </div>
@@ -811,9 +814,13 @@ function analyzeImage(data,w,h,opts){
   for(let i=0;i<N;i++)dark[i]=gray[i]<thr?1:0;
   const D=(x,y)=>(x<0||y<0||x>=w||y>=h)?0:dark[y*w+x];
 
-  // 1) 가로로 길게 어두운 행 = 오선 후보
+  // 1) 가로로 길게 어두운 행 = 오선 후보. 오선 굵기만큼 얇은 점만 셈 — 오선에 겹친 굵은 빔(셋잇단 등)이 줄을 두껍게 만들거나 줄 하나를 더 만들지 않게
+  //    오선 굵기 = 가장 흔한 세로 잉크 길이
+  const vrun=new Uint16Array(N),rh=new Uint32Array(64);
+  for(let x=0;x<w;x++)for(let y=0;y<h;){if(!dark[y*w+x]){y++;continue;}let e=y;while(e+1<h&&dark[(e+1)*w+x])e++;const L=e-y+1;if(L<64)rh[L]++;for(let k=y;k<=e;k++)vrun[k*w+x]=L;y=e+1;}
+  let LT=1;for(let k=2;k<64;k++)if(rh[k]>rh[LT])LT=k;const thinT=Math.max(LT+2,Math.ceil(LT*1.6));
   const rowCnt=new Uint32Array(h);let maxRow=0;
-  for(let y=0;y<h;y++){let c=0;const o=y*w;for(let x=0;x<w;x++)c+=dark[o+x];rowCnt[y]=c;if(c>maxRow)maxRow=c;}
+  for(let y=0;y<h;y++){let c=0;const o=y*w;for(let x=0;x<w;x++)if(dark[o+x]&&vrun[o+x]<=thinT)c++;rowCnt[y]=c;if(c>maxRow)maxRow=c;}
   const rowThr=Math.max(0.4*maxRow,0.12*w);
   const lines=[];
   for(let y=0;y<h;){
@@ -1156,6 +1163,10 @@ function analyzeImage(data,w,h,opts){
     let pn;
     if(!drumIdx.length&&!(opts&&opts.noPitch)){
       pn=S0.map((st,si)=>readStaffP(st,si,S0,pts));
+      // 한 줄의 단들은 조표가 같음 (피아노·찬송가 4성부): 한 단만 ♯·♭ 하나를 놓쳤으면 많은 쪽(같으면 개수가 많은 쪽)으로 맞춰 다시 읽음
+      {const ks=pn.map(M=>M.info.key);if(ks.some(k=>k!==ks[0])){const cnt=new Map();ks.forEach(k=>cnt.set(k,(cnt.get(k)||0)+1));
+        const kb=[...cnt.keys()].sort((a,b)=>cnt.get(b)-cnt.get(a)||Math.abs(b)-Math.abs(a))[0];
+        pn=pn.map((M,si)=>M.info.key===kb?M:readStaffP(S0[si],si,S0,pts,kb));}}
       // 줄 끝의 '빈 마디'(겹세로줄 뒤 바뀔 조표·음자리표 예고): 어느 단에도 음표·쉼표가 없고 좁으면 마디가 아님
       const L=pts.length-2;
       if(L>=1&&pn.every(M=>M[L]&&!M[L].cols.length)&&pts[L+1]-pts[L]<14*sp){pts.pop();rep.pop();rep[rep.length-1]&=1;pn.forEach(M=>M.pop());}
@@ -1276,7 +1287,7 @@ function analyzeImage(data,w,h,opts){
   //  음자리표(높은·낮은, 줄 중간에 바뀌는 작은 음자리표 포함) → 조표·박자표 → 머리(● 채운 것, ○ 빈 것 — 덧줄 밖은 덧줄이 있어야)
   //  → 임시표(♯♭♮, 그 마디 끝까지) → 8va(맨 윗단 위 '8' + 가는 줄) → MIDI 음 번호
   //  돌려줌: 마디마다 {A,B,cols:[{x,ns:[{m,p}],d,dot?,r?}]} — d: 16분 1·8분 2·4분 4·2분 8·온 16 (쉼표는 r=1, ns 빈 것)
-  function readStaffP(st,si,S0,pts){
+  function readStaffP(st,si,S0,pts,kf){
     const sp=st.sp,ly=st.lines.map(l=>l.y),lt=Math.max(1,Math.round(st.lines.reduce((s,l)=>s+l.t,0)/5));
     const yOf=p=>{const k=Math.max(0,Math.min(3,Math.floor(p/2)));return ly[k]+(p/2-k)*(ly[k+1]-ly[k]);};
     const pOf=y=>{const p0=Math.round((y-ly[0])*2/sp);let b=p0,bd=1e9;for(let p=p0-2;p<=p0+2;p++){const d=Math.abs(yOf(p)-y);if(d<bd){bd=d;b=p;}}return b;};
@@ -1324,7 +1335,7 @@ function analyzeImage(data,w,h,opts){
     const clefs=[];
     for(const c of comps){
       const mt=ly[0]-c.y0,mb=c.y1-ly[4],dn=c.n/(c.w*c.h);
-      if(c.h>=4.6*sp&&c.h<=8.5*sp&&c.w>=1.9*sp&&c.w<=3.4*sp&&mt>=0.12*c.h&&mt<=0.27*c.h&&mb>=0.14*c.h&&mb<=0.28*c.h&&dn>=0.25&&dn<=0.45&&crossFrac(c,2)>=0.55&&crossFrac(c,3)>=0.18){clefs.push({x0:c.x0,x1:c.x1,k:'t'});continue;}
+      if(c.h>=4.6*sp&&c.h<=8.5*sp&&c.w>=1.9*sp&&c.w<=3.4*sp&&mt>=0.12*c.h&&mt<=0.27*c.h&&mb>=0.14*c.h&&mb<=0.28*c.h&&dn>=0.25&&dn<=0.45&&crossFrac(c,2)>=0.55&&crossFrac(c,3)>=0.18){clefs.push({x0:c.x0,x1:c.x1,y0:c.y0,y1:c.y1,k:'t'});continue;}
       if(c.h>=1.8*sp&&c.h<=4.4*sp&&c.w>=1.1*sp&&c.w<=3.6*sp&&c.y0>=yOf(-1.6)&&c.y0<=yOf(0.9)&&c.y1>=yOf(3)&&c.y1<=yOf(8.6)){
         const isDot=(d,yc)=>d!==c&&d.w>=0.15*sp&&d.w<=0.7*sp&&d.h>=0.15*sp&&d.h<=0.7*sp&&Math.abs((d.y0+d.y1)/2-yc)<=0.45*sp&&d.x0>=c.x1-0.3*sp&&d.x0<=c.x1+1.4*sp;
         const d1=comps.find(d=>isDot(d,yOf(1))),d3=comps.find(d=>isDot(d,yOf(3)));
@@ -1332,6 +1343,14 @@ function analyzeImage(data,w,h,opts){
     }
     clefs.sort((a,b)=>a.x0-b.x0);
     const c0=clefs.find(c=>c.x0<xA+5*sp),clef0=c0?c0.k:(S0.length>1&&si===S0.length-1?'b':'t');
+    // 높은음자리표 아래의 작은 '8' (테너 성부 등) = 한 옥타브 낮게. '8'이 음자리표 꼬리에 붙으면 음자리표로 안 잡히므로 '8'을 먼저 찾음:
+    //   (위의 '8'은 안 봄 — 줄 맨 앞 위엔 마디 번호가 있음) 줄 맨 앞(5칸 안), 오선 아래 1.3~4.5칸에 작은 구멍 두 개가 위아래로 + 둘을 감싼 덩어리가 작은 '8'이거나(음자리표가 높은음) 음자리표와 붙은 큰 덩어리
+    let c8=0;
+    if(clef0==='t'){const hs=holes.filter(o=>!o.edge&&o.n>=2&&o.w<=0.7*sp&&o.h<=0.7*sp&&(o.x0+o.x1)/2>=xA-0.5*sp&&(o.x0+o.x1)/2<=xA+5*sp);
+      for(const u of hs){const v=hs.find(o=>o!==u&&Math.abs((o.x0+o.x1)-(u.x0+u.x1))/2<0.35*sp&&o.y0>u.y1&&(o.y0+o.y1)/2-(u.y0+u.y1)/2<=1.0*sp);if(!v)continue;
+        const cy=(u.y0+v.y1)/2,below=cy>=ly[4]+1.3*sp&&cy<=ly[4]+4.5*sp;if(!below)continue;
+        const d=comps.find(o=>o.x0<=u.x0&&o.x1>=u.x1&&o.y0<=u.y0&&o.y1>=v.y1);if(!d||d.w>3.6*sp)continue;
+        if(d.h<=1.7*sp?!!c0:d.h>=4.5*sp){c8=-12;break;}}}
     // 임시표 모양: 긴 세로 획 1개(왼쪽) + 오른쪽 아래 둥근 배 = ♭, 세로 획 2개 = ♯, 2개인데 오른쪽 획이 한참 아래서 시작 = ♮
     const AK=new Map();
     // ♭의 배가 오선과 겹치는 곳에서 끊겨 세로 획·배가 따로 떨어진 것 → 하나로 (세로 획 바로 오른쪽, 획 높이 안의 작은 덩어리)
@@ -1343,7 +1362,10 @@ function analyzeImage(data,w,h,opts){
       if(c.h>=1.4*sp&&c.h<=3.9*sp&&c.w>=0.3*sp&&c.w<=1.45*sp){
         const g=[];for(let x=c.x0;x<=c.x1;x++){let best=0,bt=0,run=0,rt=0;for(let y=c.y0;y<=c.y1;y++){if(own(LB(x,y))){if(!run)rt=y;run++;if(run>best){best=run;bt=rt;}}else run=0;}
           if(best>=0.55*c.h){const l=g[g.length-1];if(l&&x-l.x1<=1){l.x1=x;if(best>l.L){l.L=best;l.t=bt;}}else g.push({x0:x,x1:x,L:best,t:bt});}}
-        if(g.length===1){if(g[0].x0-c.x0<=0.3*c.w&&c.x1-g[0].x1>=0.3*sp&&g[0].L>=0.75*c.h)r='f';}
+        // ♭: 배는 아래쪽에만 — 오른쪽 위 1/3에 잉크가 많으면 박자표 𝄴(C 모양)
+        if(g.length===1){if(g[0].x0-c.x0<=0.3*c.w&&c.x1-g[0].x1>=0.3*sp&&g[0].L>=0.75*c.h){let tp=0,al=0;const yT3=c.y0+0.34*c.h;
+          for(let x=g[0].x1+2;x<=c.x1;x++)for(let y=c.y0;y<=c.y1;y++)if(own(LB(x,y))){al++;if(y<yT3)tp++;}
+          if(!al||tp/al<0.12)r='f';}}
         // ♮는 오른쪽 획이 0.2h쯤 낮게 시작, ♯는 같거나 살짝 높게 (실제 악보: ♮ 0.21~0.3, ♯ −0.07~0.09)
         else if(g.length===2&&g[1].x0-g[0].x1>=0.15*sp&&g[1].x0-g[0].x1<=0.8*sp)r=g[1].t-g[0].t>=0.15*c.h?'n':'s';}
       AK.set(c.id,r);return r;};
@@ -1364,7 +1386,7 @@ function analyzeImage(data,w,h,opts){
       if(!k&&c0_.w>1.45*sp&&c0_.w<=4*sp&&c0_.h<=4.6*sp){const sg=subGlyphs(c0_),kk=sg.map(accKind);
         if(sg.length>=2&&kk.every(v=>v&&v===kk[0]&&v!=='n')){ks.push(...kk);kx=c0_.x1;continue;}}
       if(k!=='f'&&k!=='s')break;ks.push(k);kx=c.x1;}
-    const nfl=ks.filter(k=>k==='f').length,key=nfl*2>ks.length?-nfl:ks.length-nfl;
+    const nfl=ks.filter(k=>k==='f').length,key=kf!=null?kf:nfl*2>ks.length?-nfl:ks.length-nfl;   // kf: 같은 줄 다른 단들과 맞춘 조표
     let cs=kx+0.3*sp;
     // 박자표: 조표 바로 뒤, 오선 안에만 있는 덩어리들이 위 줄~아래 줄을 꽉 채우고 폭이 숫자 하나 정도
     {const tc=byX.filter(c=>c.x0>kx-0.1*sp&&c.x0<kx+2.2*sp&&c.y0>=ly[0]-0.35*sp&&c.y1<=ly[4]+0.35*sp);
@@ -1551,7 +1573,7 @@ function analyzeImage(data,w,h,opts){
       for(const o of hs){const dia=(clefAt(o.x)==='b'?26:38)-o.p,l=((dia%7)+7)%7;
         if(o.acc!=null)accSt.set(dia,o.acc);const alt=accSt.has(dia)?accSt.get(dia):kAlt[l];
         const oi=ott.findIndex(r=>o.x>=r.x0&&o.x<=r.x1);
-        o.m=12*(Math.floor(dia/7)+1)+[0,2,4,5,7,9,11][l]+alt+(oi>=0?12:0);if(oi>=0)o.ot=oi;}
+        o.m=12*(Math.floor(dia/7)+1)+[0,2,4,5,7,9,11][l]+alt+(oi>=0?12:0)+(c8&&clefAt(o.x)==='t'?c8:0);if(oi>=0)o.ot=oi;}
       for(const o of hs){const c=cols[cols.length-1];if(c&&o.x-c.xs[c.xs.length-1]<=0.7*sp){c.xs.push(o.x);c.hs.push(o);}else cols.push({xs:[o.x],hs:[o]});}
       // 2도 화음: 기둥 양쪽으로 비켜 놓인 머리(한 칸 차이, 가로 1.45칸 안)는 한 묶음 — 따로 친 음이면 각자 바깥쪽에 기둥이 있음
       for(let k=cols.length-1;k>0;k--){const a=cols[k-1],b=cols[k],dx=b.xs[0]-a.xs[a.xs.length-1];if(dx>1.45*sp)continue;
@@ -1566,7 +1588,7 @@ function analyzeImage(data,w,h,opts){
       out.push({A:Math.round(A),B:Math.round(B),cols:mc});
     }
     // 확인용 정보 (저장할 땐 JSON에서 빠짐): 처음 음자리표, 중간 음자리표, 조표(−♭/＋♯ 개수), 내용 시작 x, 8va 구간
-    out.info={clef0,clefs:clefs.map(c=>({k:c.k,x0:c.x0,x1:c.x1})),key,cs:Math.round(cs),ott};
+    out.info={clef0,clefs:clefs.map(c=>({k:c.k,x0:c.x0,x1:c.x1})),key,cs:Math.round(cs),ott,c8};
     return out;
   }
 }
@@ -1710,6 +1732,17 @@ function pnQuantize(L,slots,sp,pick){
   ev.forEach((E,k)=>{const t=ts[k];for(const o of E.cols){if(!o.c.ns.length)continue;const d=Math.max(1,Math.min(Dof(o.c),T-t));
     for(const q of o.c.ns){const r={t:t/2,d:d/2,m:q.m,s:o.s,p:q.p,cx:o.c.x};if(q.o!=null)r.o=q.o;out.push(r);}}});   // o: 이 음을 올린 8va 번호   // p·cx: 연습하기 동그라미 자리
   out.cost=best.v;return out;
+}
+// 박자 추정: 마디마다 2·3·4·6·8박(16분 8·12·16·24·32칸)으로 박 맞추기를 해 보고 벌점 합이 가장 작은 것 (박자표 글자 대신 음 길이로)
+//   첫 마디(못갖춘마디일 수 있음)·마지막 마디는 빼고 셈. 비슷하면 4박 > 3박 > 2박 > 6박
+function pnMeter(systems){
+  const ms=[];for(const sy of systems)if(sy.pn&&!sy.dn)for(let i=0;i<sy.pn[0].length;i++)ms.push({sy,i});
+  if(!ms.length)return {slots:16,beats:4,sure:false};
+  const use=ms.length>3?ms.slice(1,-1):ms,C=[16,12,8,24,32],pr={16:0,12:0.04,8:0.08,24:0.1,32:0.14},sc={};
+  for(const T of C){let v=0;for(const {sy,i} of use){const q=pnQuantize(sy.pn.map(M=>M[i]),T,sy.sp,false);v+=Math.min(3,q.length?q.cost:0)+pr[T];}sc[T]=v/use.length;}
+  const best=C.reduce((a,b)=>sc[b]<sc[a]?b:a);
+  const second=Math.min(...C.filter(T=>T!==best).map(T=>sc[T]));
+  return {slots:best,beats:best/4,sure:second-sc[best]>0.15,sc};
 }
 // 사진·PDF에서 읽은 드럼 줄(analyzeImage의 systems) → 악보 만들기 데이터(sf.measures). 편집기 '📷 사진에서 가져오기'
 // 자리는 가장 가까운 북·심벌로 맞추고, 길이는 같은 성부(손/발)의 다음 음까지(박 경계 안, 4·2·1칸), 빈 칸은 쉼표. % 는 앞 마디 복사
@@ -2209,6 +2242,137 @@ function dtNetLoad(){if(DT_NET.W1)return DT_NET;const s=DT_NET.q,A='ABCDEFGHIJKL
   for(let k=0;k<O;k++)for(let j=0;j<H;j++)W2[k*H+j]=q[H*I+k*H+j]*s2[k];
   DT_NET.W1=W1;DT_NET.W2=W2;DT_NET.b1=Float32Array.from(DT_NET.b1);DT_NET.b2=Float32Array.from(DT_NET.b2);return DT_NET;}
 /*OMR-END*/
+/*MIC-START*/
+// ---------- 🎤 마이크로 피아노 음 듣기 (연습하기) — DOM 없는 순수 함수, tests/mic-test.mjs가 이 구간만 잘라 시험 ----------
+//   MicEar(sr, onEvent): 마이크 소리 조각을 push → 건반 친 순간(onset)을 찾아, 친 뒤 ~0.19초와 치기 전 스펙트럼을 onEvent({t,A,B,df})로
+//   micJudge(A,B,df, 쳐야 할 음, 같이 울려도 되는 음, 옥타브무시) → {hit, miss, extra} — 학습한 작은 신경망 3개 평균
+//   학습: tests/mic/ (진짜 그랜드 피아노 녹음 + 합성 피아노로 만든 수만 개 화음·틀린 음, 방 울림·잡음·마이크 찌그러짐)
+function micFFT(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}
+}
+const MIC_HANN={};
+function micHann(W){return MIC_HANN[W]||(MIC_HANN[W]=Float32Array.from({length:W},(_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/W)));}
+// get(i): i번째 표본. off부터 W개를 한 창으로, N(2의 거듭제곱)까지 0을 채워 FFT → 크기 N/2개
+function micMag(get,off,W,N){
+  const re=new Float64Array(N),im=new Float64Array(N),w=micHann(W);
+  for(let i=0;i<W;i++)re[i]=get(off+i)*w[i];
+  micFFT(re,im);const m=new Float32Array(N/2);for(let k=0;k<N/2;k++)m[k]=Math.hypot(re[k],im[k]);return m;
+}
+// 피아노 실제 조율(높은음은 조금 높게, 낮은음은 조금 낮게)·줄의 비조화성(배음이 조금씩 높아짐) — 진짜 그랜드 피아노 녹음에서 잰 값
+//   비조화성 잰 값: 도2 0.0001 · 도4 0.0003 · 도5 0.0008 · 도6 0.0023
+const micF0=m=>440*Math.pow(2,(m-69+(m>72?(m-72)*0.009:m<48?-(48-m)*0.008:0))/12);
+const micB=m=>m<45?0.0001+Math.max(0,33-m)*0.00002:Math.min(0.004,0.0001*Math.pow(2,(m-48)/8));
+// ===== 학습한 판정 (신경망) =====
+// micCtx: 새 소리 R(√(친 뒤−치기 전)), 이 피아노의 조율·배음 늘어남을 쳐야 할 음에서 찾고, 음마다 특징을 뽑을 준비
+function micCtx(A,Bk,df,need,allow,opt){
+  opt=opt||{};const K=A.length,fmax=Math.min(5000,df*K*0.95);
+  const R=new Float32Array(K);let mx=0;for(let k=0;k<K;k++){const v=A[k]-(Bk?Bk[k]:0);R[k]=v>0?Math.sqrt(v):0;if(R[k]>mx)mx=R[k];}
+  const C={R,K,df,fmax,mx:mx||1e-9,need,L:[...new Set([...need,...(allow||[])])].sort((a,b)=>a-b)};
+  const pk=(f1,f2)=>{let b=0;for(let k=Math.max(1,Math.floor(f1/df));k<=Math.min(K-2,Math.ceil(f2/df));k++)if(R[k]>b)b=R[k];return b;};
+  let tune=0,bm=1;
+  if(need.length&&mx>0){let best=-1;for(let c=-30;c<=30;c+=3){const g=Math.pow(2,c/1200);let v=0;for(const m of need){const f=micF0(m)*g;v+=pk(f*0.9975,f*1.0025)+0.5*pk(2*f*0.9975,2*f*Math.sqrt(1+micB(m)*16)*1.0025);}if(v>best*1.02){best=v;tune=c;}}
+    best=-1;for(const b of [0.5,1,2,4]){let v=0;const g=Math.pow(2,tune/1200);for(const m of need){const f0=micF0(m)*g,B=micB(m)*b;for(let h=3;h<=10;h++){const f=h*f0*Math.sqrt(1+B*h*h);if(f>fmax)break;v+=pk(f*0.997,f*1.003);}}if(v>best*1.05){best=v;bm=b;}}}
+  C.tune=tune;C.bm=bm;C.TG=Math.pow(2,tune/1200);
+  C.pos=(m,h)=>{const f0=micF0(m)*C.TG,B=micB(m)*bm;return [h*f0*Math.sqrt(1+B*0.6*h*h)*Math.pow(2,-12/1200),h*f0*Math.sqrt(1+B*1.6*h*h)*Math.pow(2,12/1200)];};
+  // 배음 h의 도드라진 봉우리 (X에서): {a, k}
+  C.part=(m,h,X)=>{const [fa,fb]=C.pos(m,h);if(fb>fmax||m<12)return {a:0,k:-1,fa,fb};
+    let best=0,bk=-1;for(let k=Math.max(1,Math.floor(fa/df));k<=Math.min(K-2,Math.ceil(fb/df));k++)if(X[k]>best&&X[k]>=X[k-1]&&X[k]>=X[k+1]){best=X[k];bk=k;}
+    let pa=0;if(bk>0){let bg=0,nb=0;for(let d=6;d<=16;d++){if(bk-d>0){bg+=X[bk-d];nb++;}if(bk+d<K){bg+=X[bk+d];nb++;}}pa=best-1.5*(nb?bg/nb:0);}
+    return {a:pa>0?pa:0,k:bk,fa,fb};};
+  C.win=new Map();C.winOf=m=>{if(!C.win.has(m)){const w=[];for(let h=1;h<=30;h++){const p=C.pos(m,h);if(p[1]>fmax)break;w.push(p);}C.win.set(m,w);}return C.win.get(m);};
+  C.shared=(m,h,ex)=>{const [fa,fb]=C.pos(m,h);return C.L.some(o=>o!==m&&o!==ex&&C.winOf(o).some(([a,b])=>a<fb*1.004&&b>fa/1.004));};
+  // 음 하나를 매끈하게(이웃 배음 기하평균의 1.2배까지) 빼기
+  C.take=(X,m)=>{const ps=[];for(let h=1;h<=30;h++){const p=C.part(m,h,X);if(p.fb>fmax)break;ps.push(p);}
+    ps.forEach((p,i)=>{if(p.k<0||!p.a)return;let sm=p.a;if(i>0){const nb=[ps[i-1],ps[i+1]].filter(Boolean).map(q=>q.a);sm=Math.min(p.a,(nb.length>1?Math.sqrt(nb[0]*nb[1]):nb[0])*1.2);}
+      const r=Math.min(1,sm/p.a);for(let k=Math.max(0,p.k-4);k<=Math.min(K-1,p.k+4);k++)X[k]*=1-r;});};
+  C.left=new Map();C.leftOf=ex=>{if(!C.left.has(ex)){const X=R.slice();for(const o of C.L)if(o!==ex)C.take(X,o);C.left.set(ex,X);}return C.left.get(ex);};
+  C.a1max=Math.max(1e-9,...C.L.map(m=>C.part(m,1,R).a));
+  return C;
+}
+const MIC_NF=42;
+// 음 x의 특징 42개
+function micFeat(C,x){
+  const f=new Float32Array(MIC_NF),lg=v=>Math.log10(1e-3+v/C.mx);let i=0;
+  for(let h=1;h<=10;h++)f[i++]=lg(C.part(x,h,C.R).a);
+  for(let h=1;h<=10;h++)f[i++]=C.shared(x,h,null)?1:0;
+  for(const h of [1,3,5])f[i++]=lg(C.part(x-12,h,C.R).a);
+  for(const h of [1,2])f[i++]=lg(C.part(x-19,h,C.R).a);
+  const X=C.leftOf(x);for(let h=1;h<=4;h++)f[i++]=lg(C.part(x,h,X).a);
+  f[i++]=(x-60)/24;f[i++]=Math.log10(1e-3+C.part(x,1,C.R).a/C.a1max);f[i++]=C.L.length/6;f[i++]=C.tune/30;f[i++]=Math.log2(C.bm)/2;
+  for(const d of [1,-1,2,-2,12,-12,19,24])f[i++]=C.L.some(o=>o!==x&&x-o===d)?1:0;   // 다른 음과의 관계(반음·온음·옥타브·12도·두 옥타브)
+  return f;
+}
+// 작은 신경망: 42 → 32(ReLU) → 1(시그모이드). W = {w1:[32*42], b1:[32], w2:[32], b2, mu:[42], sd:[42]}
+function micNet(W,f){let o=W.b2;for(let j=0;j<W.b1.length;j++){let z=W.b1[j];for(let k=0;k<f.length;k++)z+=W.w1[j*f.length+k]*(f[k]-W.mu[k])/W.sd[k];if(z>0)o+=W.w2[j]*z;}return 1/(1+Math.exp(-o));}
+// 판정: 쳐야 할 음마다 '쳤다' 확률, 다른 음(후보) 중 '잘못 쳤다' 확률
+function micJudge(A,Bk,df,need,allow,oct,opt){
+  opt=opt||{};const NW=opt.nets||micNets(),P=(k,f)=>NW.reduce((s,W)=>s+micNet(W[k],f),0)/NW.length;
+  if(oct){/* 옥타브 상관없이: 음이름마다 가장 그럴듯한 옥타브로 바꿔서 */const C0=micCtx(A,Bk,df,need,allow,opt);
+    need=need.map(m=>{let b=m,bv=-1;for(let o=21+((m-21)%12+12)%12;o<=108;o+=12){const v=C0.part(o,1,C0.R).a+0.5*C0.part(o,2,C0.R).a;if(v>bv){bv=v;b=o;}}return b;});}
+  const C=micCtx(A,Bk,df,need,allow,opt),res={hit:[],miss:[],extra:[],p:{},tune:C.tune,bm:C.bm};
+  if(C.mx<=1e-9){res.miss=need.slice();return res;}
+  for(const m of need){const p=P('need',micFeat(C,m));res.p[m]=p;(p>=(opt.th1||0.2)?res.hit:res.miss).push(m);}
+  for(const m of micCands(C)){const p=P('extra',micFeat(C,m));res.p['x'+m]=p;if(p>=(opt.th2||0.9))res.extra.push(m);}
+  return res;
+}
+const MIC_HARM=[12,19,24,28,31,34,36,38,40,42,43];   // 2~12배음 자리(반음 수)
+// 틀린 음 후보: 쳐야 할 음을 다 빼고 남은 소리에서 기음·2배음이 도드라진 음 (많아야 12개)
+function micCands(C){const X=C.leftOf(null),c=[];
+  for(let m=28;m<=103;m++){if(C.L.includes(m)||C.L.some(o=>MIC_HARM.includes(m-o)))continue;const v=C.part(m,1,X).a+0.7*C.part(m,2,X).a+0.4*C.part(m,3,X).a;if(v>C.mx*0.02)c.push([v,m]);}
+  return c.sort((a,b)=>b[0]-a[0]).slice(0,12).map(e=>e[1]);}
+// 가중치: 16비트 정수 + 배열마다 배율 (tests/mic/export.mjs가 만듦)
+let MIC_W=null;
+function micNets(){if(MIC_W)return MIC_W;const bin=atob(MIC_NET.b),i16=new Int16Array(bin.length>>1);for(let i=0;i<i16.length;i++){const v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;i16[i]=v>32767?v-65536:v;}
+  let o=0,si=0;const rd=n=>{const sc=MIC_NET.s[si++],a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=i16[o++]*sc;return a;};
+  const H=MIC_NET.h,F=MIC_NF;MIC_W=[];for(let q=0;q<MIC_NET.n;q++){const W={};for(const k of ['need','extra'])W[k]={w1:rd(H*F),b1:rd(H),w2:rd(H),b2:rd(1)[0],mu:rd(F),sd:rd(F)};MIC_W.push(W);}
+  return MIC_W;}
+/*MIC-NET*/const MIC_NET={n:3,h:32,s:[0.0000858364,0.0000358837,0.0000298929,0.00000756859,0.0000832209,0.0000348949,0.000123527,0.0000850215,0.000034846,0.0000565752,0.000084518,0.0000655629,0.0000739677,0.00003979,0.0000330668,0.00000462966,0.0000832209,0.0000348949,0.000121809,0.0000844691,0.0000334819,0.0000530442,0.000084518,0.0000655629,0.0000880551,0.0000436964,0.00003361,0.0000076693,0.0000832209,0.0000348949,0.000121455,0.00007163,0.0000328654,0.0000565538,0.000084518,0.0000655629],b:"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"};/*MIC-NET-END*/
+function MicEar(sr,onEvent,opt){
+  opt=opt||{};this.sr=sr;this.on=onEvent;this.opt=opt;
+  this.W=1<<Math.round(Math.log2(sr*(opt.win||0.186)));this.N=this.W*2;this.df=sr/this.N;
+  this.F=1<<Math.round(Math.log2(sr*0.023));this.hop=this.F>>2;   // 온셋용 짧은 창 (~23ms, 5.8ms마다)
+  this.cap=1<<Math.ceil(Math.log2(sr*3));this.buf=new Float32Array(this.cap);this.n=0;this.next=this.F;
+  this.prevL=null;this.fl=[];this.lastOn=-1e9;this.pend=null;this.lev=1e-12;
+}
+MicEar.prototype.get=function(i){return i<0||i<this.n-this.cap?0:this.buf[i&(this.cap-1)];};
+MicEar.prototype.push=function(x){
+  for(let i=0;i<x.length;i++)this.buf[(this.n+i)&(this.cap-1)]=x[i];this.n+=x.length;
+  const g=i=>this.get(i),dl=this.opt.delay||0.05;
+  while(this.next<=this.n){
+    const e=this.next;this.next+=this.hop;
+    const m=micMag(g,e-this.F,this.F,this.F),K=m.length,L=new Float64Array(48);let en=0;
+    // 로그 띠 48개 (60Hz~9kHz). 소리 크기와 상관없게: 최근 가장 큰 소리의 백만분의 1을 바닥으로 한 로그
+    for(let k=1;k<K;k++){const f=k*this.sr/this.F;if(f<60||f>9000)continue;const b=Math.min(47,Math.floor(Math.log2(f/60)/Math.log2(150)*48));L[b]+=m[k]*m[k];en+=m[k]*m[k];}
+    this.lev=Math.max(en,this.lev*0.998,1e-12);const eps=this.lev*(this.opt.eps||3e-6)/48;
+    // 띠마다 바닥 잡음(조용할 때의 평균 — 큰 소리 땐 아주 천천히만 올라감)의 몇 배를 더해 둠 — 조용한 방의 잡음 들쭉날쭉은 온셋이 아님
+    const nf=this.nf||(this.nf=Float64Array.from(L));const nk=this.opt.nfk==null?3:this.opt.nfk;
+    for(let b=0;b<48;b++){const e=L[b];nf[b]=e<nf[b]*3?nf[b]+(e-nf[b])*0.02:nf[b]*1.003;L[b]=Math.log(e+eps+nk*nf[b]);}
+    // 띠마다 '바로 앞 3칸 중 가장 큰 값'보다 확실히(0.5 넘게) 올라간 만큼만 — 잡음의 들쭉날쭉은 거의 안 셈
+    const H3=this.hist||(this.hist=[]);let fx=0;
+    if(H3.length)for(let b=0;b<48;b++){let pm=-1e9;for(const h of H3)if(h[b]>pm)pm=h[b];const d=L[b]-pm-(this.opt.rise||0.5);if(d>0)fx+=d;}
+    H3.push(L);if(H3.length>3)H3.shift();
+    const fl=this.fl;fl.push(fx);if(fl.length>40)fl.shift();
+    const med=fl.slice().sort((a,b)=>a-b)[fl.length>>1];
+    // 한 칸 늦게: 바로 앞 칸이 봉우리이고 문턱을 넘으면 그 칸이 온셋
+    const k=fl.length-2;
+    if(this.opt.trace)this.opt.trace(e/this.sr,fx,med);
+    if(k>=1){const p=fl[k],thr=Math.max(med*(this.opt.fluxK||2)+(this.opt.fluxAdd||3),this.opt.fluxMin||4);
+      if(p>thr&&p>=fl[k-1]&&p>=fl[k+1]){const at=e-this.hop*2;
+        if(this.pend&&at-this.pend.at<this.sr*(this.opt.merge||0.07)){this.pend.last=at;this.lastOn=at;}   // 화음을 조금씩 어긋나게 친 것 → 한 번으로
+        else if(at-this.lastOn>this.sr*0.05){this.lastOn=at;if(this.pend)this.fire();this.pend={at,last:at};}}}
+    if(this.pend&&this.n>=this.pend.last+this.sr*dl+this.W)this.fire();
+  }
+};
+MicEar.prototype.fire=function(){
+  const p=this.pend;this.pend=null;const g=i=>this.get(i),a0=p.last+Math.round(this.sr*(this.opt.delay||0.05)),b0=p.at-Math.round(this.sr*0.012)-this.W;
+  const A=micMag(g,a0,this.W,this.N),B=micMag(g,b0,this.W,this.N);
+  this.on&&this.on({t:p.at/this.sr,t2:p.last/this.sr,A,B,df:this.df});
+};
+/*MIC-END*/
+
 
 // ---------------- 앱 ----------------
 const $=s=>document.querySelector(s);
@@ -2334,6 +2498,9 @@ async function setPages(canvases,pre){
   Ads.opened(); // 새 회원·일반 등급: 악보 2개 열 때마다 광고
   setTimeout(slimPages,1500);
   if(pre)return;
+  // 피아노·찬송가 악보: 박자표 글자 대신 음 길이로 마디당 박 수를 맞춤 (확실할 때만 — 3/4·6/8·2/2 찬송가가 4박으로 밀리던 것)
+  let meterSet=0;
+  if(hasReadPiano()){try{const mt=pnMeter(S.systems.filter(s=>!s.excluded));if(mt.sure&&mt.beats!==S.beats){S.beats=mt.beats;bs.value=S.beats;buildBeatDots();DNC.clear();PR.cache&&PR.cache.clear();save();meterSet=mt.beats;}}catch(e){console.warn(e);}}
   // 피아노(음높이) 악보를 읽었으면 악보 소리를 켜 둠 — 재생하면 사이트가 피아노로 쳐 줌 (🔊로 끔)
   const np=hasReadPiano()?pianoReadMidis().length:0;
   if(np){S.noteSound=true;NQ.j=null;Piano.fitted=S.pages;pianoFit();updateCreatedUI();}
@@ -2341,6 +2508,7 @@ async function setPages(canvases,pre){
   else{const nn=readNoteCount();
     toast((drums?`드럼 줄 ${drums}개만 따라가요`+(skipped?` (멜로디 등 ${skipped}줄은 건너뜀)`:''):`${S.pages.length}쪽 · ${S.systems.length}줄`)+` · ${tot}마디`+(reps?` · 도돌이표 ${reps}곳 → 연주 ${NO()}마디`:'')
       +(nn?` · 드럼 음표 ${nn}개 읽음(🥁 불빛·🔊 악보 소리)`:'')
+      +(meterSet?` · 음 길이로 보니 마디당 ${meterSet}박`:'')
       +(np?` · 피아노 음표 ${np}개 읽음 — ▶ 재생하면 피아노로 쳐 줘요(🔊 끄기, 🎹 건반 불빛)`:'')+(np&&arrOn()&&arrSummary().length?` · 🎹 61건반에 맞게 고침: ${arrSummary().join(' / ')}`:'')+`. 틀린 곳은 ‘마디 편집’에서 고치세요.`,np?9000:6500);}
 }
 // 인식된 괄호 → 1·2번 표시 (규칙은 voltaMarks)
@@ -4705,12 +4873,13 @@ function practStart(pref){
   $('#prHandSeg').classList.toggle('hide',kind==='piano'&&!!S.created);if(kind==='piano'&&S.created)PRS.hand='all';   // 만든 멜로디 악보는 한 단
   prSegUI();
   $('#prOctW').classList.toggle('hide',kind==='drum');$('#prOct').checked=PRS.oct;
+  $('#prMic').classList.toggle('hide',kind==='drum');$('#prHeard').textContent='';if(kind==='drum')micOff();
   const n=NO(),p=S.pos>=n-0.001?0:S.pos,j=Math.floor(p);
   practGo(j,practFirstK(j,p-j),true);
   if(PR.on)toast(kind==='drum'?'🎯 연습 시작 — 파랗게 빛나는 북·심벌을 치면 다음으로 넘어가요 (전자 드럼은 🔌 MIDI 연결)':'🎯 연습 시작 — 파란 건반을 누르면 다음 음으로 넘어가요 (화음은 다 눌러야 해요 · MIDI 건반은 🔌 MIDI 연결)',4500);
 }
 function practStop(quiet){
-  if(!PR.on)return;clearTimeout(PR.tm);PR.on=false;PR.hx=null;
+  if(!PR.on)return;clearTimeout(PR.tm);PR.on=false;PR.hx=null;micOff();
   PR.marks.forEach(e=>e.remove());PR.marks=[];practLights(null);
   $('#practBar').classList.add('hide');document.body.classList.remove('practicing');
   ['#practBtn','#pnPract','#kitPract'].forEach(id=>$(id).classList.remove('on'));
@@ -4757,6 +4926,7 @@ function practRender(first){
 function practGap(){const st=practSteps(PR.j),cur=st[PR.k],nx=st[PR.k+1];if(nx)return nx.t-cur.t;
   const n2=PR.j+1<NO()?practSteps(PR.j+1)[0]:null;return noteSlots()-cur.t+(n2?n2.t:0);}
 function practPlay(ns){ensureAudio();if(!ac)return;const t=ac.currentTime+0.01,spS=spm()/noteSlots();
+  if(Mic.on&&PR.kind!=='drum')Mic.site.push({t:performance.now(),ms:ns.map(o=>o.v)});   // 마이크가 스피커 소리를 내가 친 것으로 듣지 않게
   for(const o of ns){if(PR.kind==='drum'){drumHit(o.v,t,null,false);kitFlash(o.v);}else{toneHit(o.v,t,Math.min(2,o.d*spS),null,false);pianoFlash(o.v,o.d*spS);}}}
 // 건반·북에 칠 것 표시 (null이면 지움). 건반 밖의 음이면 건반 자리를 옮김
 function practLights(need,noMove){
@@ -4787,6 +4957,59 @@ function practHit(v){
   const b=$('#practBar');b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');
   if(PR.kind!=='drum'){const el=document.querySelector(`#pnKeys .pk[data-m="${v}"]`);if(el){el.classList.add('wrong');setTimeout(()=>el.classList.remove('wrong'),350);}}
 }
+// ---------- 🎤 마이크로 듣기 (연습하기 — 진짜 피아노) ----------
+//   마이크 → MicEar(건반 친 순간 찾기) → micJudge(지금 칠 음을 알고 듣기: 들린 음·빠진 음·틀린 음) → practHit
+//   들린 음은 맞게 친 것으로 모으고(화음을 나눠 쳐도 됨), 틀린 음이 확실하면 ✘. 사이트가 방금 친 소리(스피커)는 무시하거나 '같이 울려도 되는 음'으로
+const Mic={on:false,site:[],lastOn:-1e9,lastHit:-1e9,lvT:0};
+async function micToggle(){
+  if(Mic.on){micOff();toast('🎤 마이크 끔',1500);return;}
+  if(!PR.on||PR.kind==='drum')return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('이 브라우저에선 마이크를 못 써요 — https 주소(사이트)의 크롬·사파리·엣지에서 돼요',4500);return;}
+  let st;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});}
+  catch(e){toast(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'🎤 마이크 허락이 필요해요 — 주소창 옆 자물쇠(🔒)에서 마이크를 허용해 주세요':'🎤 마이크를 열 수 없어요 ('+(e&&e.name||e)+')',5000);return;}
+  if(!PR.on){st.getTracks().forEach(t=>t.stop());return;}
+  // 사이트 소리와 같은 오디오(기기 기본 표본율 — 44.1·48kHz 모두 시험함). 따로 44.1kHz로 만들면 어떤 브라우저는 소리를 바꾸지 않고 읽어 1.5반음 높게 들림
+  ensureAudio();if(!ac){st.getTracks().forEach(t=>t.stop());toast('🎤 소리 장치를 열 수 없어요',3000);return;}
+  const ctx=ac,src=ctx.createMediaStreamSource(st),zero=ctx.createGain();zero.gain.value=0;
+  const ear=new MicEar(ctx.sampleRate,ev=>setTimeout(()=>micHeard(ev),0));
+  const feed=x=>{ear.push(x);const now=performance.now();if(now-Mic.lvT>90){Mic.lvT=now;let m=0;for(let i=0;i<x.length;i+=4)m=Math.max(m,Math.abs(x[i]));$('#prMic').style.setProperty('--lv',Math.min(1,Math.sqrt(m*4)).toFixed(2));}};
+  // 소리 받기: AudioWorklet(소리 전용 스레드 — 화면이 바빠도 소리가 안 빠짐), 안 되면 ScriptProcessor
+  let node=null;
+  try{if(!ctx.__micTap){await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`class T extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0;}process(i){const x=i[0]&&i[0][0];if(x)for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===1024){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(1024);this.n=0;}}return true;}}registerProcessor('mic-tap',T);`],{type:'application/javascript'})));ctx.__micTap=1;}
+    node=new AudioWorkletNode(ctx,'mic-tap',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'});node.port.onmessage=e=>{if(Mic.on)feed(e.data);};}
+  catch(e){node=ctx.createScriptProcessor(2048,1,1);node.onaudioprocess=e=>{if(Mic.on)feed(e.inputBuffer.getChannelData(0));};}
+  src.connect(node);node.connect(zero);zero.connect(ctx.destination);
+  try{if(ctx.state==='suspended')await ctx.resume();}catch(e){}
+  Object.assign(Mic,{on:true,ctx,st,src,node,zero,ear,site:[],lastOn:-1e9,lastHit:-1e9});
+  $('#prMic').classList.add('on');$('#prMic').textContent='🎤 듣는 중';
+  toast('🎤 듣는 중 — 진짜 피아노로 파란 음을 쳐 보세요. 화음은 같이 쳐도, 나눠 쳐도 돼요 (사이트 소리가 섞이지 않게 이어폰을 쓰면 더 정확해요)',5500);
+}
+function micOff(){
+  if(!Mic.on)return;Mic.on=false;
+  try{if(Mic.node.port)Mic.node.port.onmessage=null;else Mic.node.onaudioprocess=null;Mic.src.disconnect();Mic.node.disconnect();Mic.zero.disconnect();}catch(e){}
+  try{Mic.st.getTracks().forEach(t=>t.stop());}catch(e){}   // 사이트 소리(ac)는 그대로 둠
+  const b=$('#prMic');b.classList.remove('on');b.textContent='🎤 마이크';b.style.removeProperty('--lv');$('#prHeard').textContent='';
+}
+function micHeard(ev){
+  if(!Mic.on||!PR.on||PR.kind==='drum'||!PR.cur||!PR.need.size)return;
+  const now=performance.now(),on=now-(Mic.ear.n/Mic.ear.sr-ev.t)*1000;
+  Mic.site=Mic.site.filter(o=>now-o.t<3000);
+  if(Mic.site.some(o=>on>o.t-60&&on<o.t+220))return;   // 사이트가 스피커로 친 소리의 시작
+  if(on-Mic.lastOn<130)return;                         // 방금 맞게 친 화음의 늦은 끝자락
+  const cur=PR.cur,need=[...new Set(cur.ns.filter(prInHand).map(o=>pnFold(o.v)))];
+  const allow=[...new Set(Mic.site.flatMap(o=>o.ms))].filter(m=>!need.includes(m));
+  const J=micJudge(ev.A,ev.B,ev.df,need,allow,PRS.oct);
+  // 맞게 친 직후 0.35초 안의 '틀린 음'은 안 셈 — 방금 친 화음 소리가 한 번 더 온셋으로 잡힌 것일 때가 많음 (맞는 음은 그대로 셈)
+  const ex=on-Mic.lastHit<350?[]:J.extra.filter(m=>!PR.need.has(prNorm(m))),h=$('#prHeard');
+  if(ex.length){h.className='lbl ng';h.textContent='🎤 '+ex.map(pnName).join(' · ')+' 들림';practHit(ex[0]);return;}
+  if(!J.hit.length){   // 칠 음이 안 들림 → 넘어가지 않고 기다림. 틀린 음인 것 같으면 이름만 알려 줌 (확실하지 않아 ✘는 안 셈)
+    const g=Object.entries(J.p).filter(([k,v])=>k[0]==='x'&&v>=0.3).sort((a,b)=>b[1]-a[1])[0];
+    h.className='lbl ng';h.textContent=g?'🎤 '+pnName(+g[0].slice(1))+'? — 다시 쳐 보세요':'🎤 칠 음이 안 들려요 — 다시 쳐 보세요';return;}
+  h.className='lbl ok';h.textContent='🎤 '+J.hit.map(pnName).join(' · ');Mic.lastHit=on;
+  for(const m of J.hit){if(!PR.on||PR.cur!==cur)break;if(J.hit.length&&[...PR.need].every(x=>PR.got.has(x)||J.hit.some(y=>prNorm(y)===x)))Mic.lastOn=on;practHit(m);}
+}
+
 function practBack(){
   if(!PR.on)return;let j=PR.j,k=PR.k;
   for(;;){k--;if(k<0){j--;if(j<0){j=0;k=0;break;}k=practSteps(j).length-1;if(k<0)continue;}
@@ -5255,6 +5478,7 @@ $('#practBtn').addEventListener('click',()=>practStart());
 $('#pnPract').addEventListener('click',()=>practStart('piano'));
 $('#kitPract').addEventListener('click',()=>practStart('drum'));
 $('#prEnd').addEventListener('click',()=>practStop());
+$('#prMic').addEventListener('click',micToggle);
 $('#prNext').addEventListener('click',()=>{if(PR.on)practGo(PR.j,PR.k+1);});
 $('#prPrev').addEventListener('click',practBack);
 // 손·부분 고르기 (누르면 그 자리에서 바로 바뀜)
