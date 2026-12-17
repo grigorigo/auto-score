@@ -123,6 +123,7 @@ body.edit .edithint{display:flex}
 #prMic.on{background:#c8324a;border-color:#c8324a;color:#fff;box-shadow:0 0 0 calc(var(--lv,0)*7px) rgba(255,120,140,.45)}
 #prHeard{color:#ffd88a;min-width:0}#prHeard.ok{color:#8ff0a4}#prHeard.ng{color:#ff9aa8}
 @keyframes prbad{0%{background:#7a2416}100%{background:#12314d}}
+.lvlmark{fill:#fff;opacity:.82;pointer-events:none}
 .prmark{fill:rgba(47,140,255,.16);stroke:#2f8cff;pointer-events:none}
 .prmark.other{fill:none;stroke:rgba(110,110,110,.75);stroke-dasharray:6 5}
 .prmark.got{fill:rgba(60,190,90,.3);stroke:#2fae55}
@@ -568,6 +569,11 @@ body.rot270{transform:translateY(100vh) rotate(-90deg)}
     <button class="btn" id="pianoBtn" title="가상 피아노: 칠 건반에 불빛 + 눌러서·자판·MIDI 건반으로 치기">🎹 피아노</button>
     <button class="btn hide" id="practBtn" title="연습하기: 악보의 다음 음을 맞게 칠 때까지 기다렸다가 넘어가요 (MIDI 건반·전자 드럼·가상 피아노/드럼)">🎯 연습하기</button>
     <button class="btn hide" id="noteSndBtn" title="만든 악보의 음표 소리를 같이 들려주기">🔊 악보 소리</button>
+    <select id="lvlSel" class="hide" title="악보 난이도: 3단계가 원곡. 1·2단계는 음을 줄여 쉽게 — 빠진 음은 악보에서 흐리게 가려요 (소리·불빛·연습하기도 그 단계 음만)">
+      <option value="3">난이도 3단계 (원곡)</option>
+      <option value="2">난이도 2단계 (조금 쉽게)</option>
+      <option value="1">난이도 1단계 (아주 쉽게)</option>
+    </select>
   </div>
   <div class="grp monly" data-t="노래">
     <button class="btn" id="songTgl" title="유튜브 주소·오디오 파일·볼륨·싱크 조정 줄을 보이거나 숨기기">🎵 노래 줄 보이기</button>
@@ -2379,8 +2385,8 @@ const $=s=>document.querySelector(s);
 const NS='http://www.w3.org/2000/svg';
 const RW=2000; // 분석·표시 해상도(가로 px)
 const S={pages:[],systems:[],measures:[],order:[],bpm:90,beats:4,countIn:true,metro:true,view:'scroll',look:2,volSong:80,volMetro:70,rate:1,
-  edit:false,tool:'bar',playing:false,pos:0,spread:-1,rot:0,next:true,inst:'auto',srcFiles:null};
-const KEEP=['bpm','beats','countIn','metro','view','look','volSong','volMetro','rate','rot','next','inst'];
+  edit:false,tool:'bar',playing:false,pos:0,spread:-1,rot:0,next:true,inst:'auto',srcFiles:null,level:3};
+const KEEP=['bpm','beats','countIn','metro','view','look','volSong','volMetro','rate','rot','next','inst','level'];
 try{const sv=JSON.parse(localStorage.getItem('scoreflip')||'{}');for(const k of KEEP)if(k in sv)S[k]=sv[k];}catch(e){}
 // 지금 열린 악보의 저장 상태: id = 저장된 악보 id(없으면 아직 저장 안 함), dirty = 저장 뒤 바뀐 게 있음, quiet = 불러오는 중
 const Cur={id:null,dirty:false,quiet:false};
@@ -2594,6 +2600,7 @@ function drawOverlays(){
     pg.chips.append(chip);
   });
   arrDraw();   // 61건반 편곡 표시
+  lvlDraw();   // 난이도 1·2단계: 빠진 음 흐리게
   drawHL();
 }
 // 드럼 단이 여러 개(1절·2절)인 줄: 연주 순서 j번째 자리에서 칠 단의 위아래. 단이 모자라면 마지막 단
@@ -4527,11 +4534,69 @@ function readPiano(mi){
   if(!DNC.has(key)){const L=sy.pn.map(st=>dnLane(sy,st)[m.i]);DNC.set(key,pnQuantize(L,slots,sy.sp,mi===0));}
   return DNC.get(key);
 }
-function notesAt(j){
+function notesAt(j){const r=notesAt0(j);return S.level<3?lvlApply(r).out:r;}
+function notesAt0(j){
   if(S.created)return S.created.byMeasure[S.order[j]]||[];
   const mi=S.order[j];if(mi==null)return [];
   const sy=S.systems[S.measures[mi]?.s];if(sy&&sy.pn&&!sy.dn)return arrOn()?arrApply(mi):readPiano(mi);   // 61건반이면 편곡한 음
   return readMeasure(mi,(S.pass&&S.pass[j])||0,0);
+}
+// ---------- 난이도 1·2·3단계 (3단계 = 원곡) ----------
+//   음을 '빼기만' 함(새 음은 안 넣음) → 사진·PDF 악보도 빠진 음만 흐리게 가리면 '보이는 대로 치는' 쉬운 악보가 됨
+//   피아노: 2단계 = 오른손 멜로디(맨 위 음) + 박 머리 화음의 맨 아래 음 / 왼손은 박마다 가장 낮은 음 하나
+//           1단계 = 오른손 멜로디만(16분 경과음 뺌 — 8분 칸 음이나 긴 음만) / 왼손은 반 마디마다 베이스 음 하나
+//   드럼:   2단계 = 16분 엇박 뺌 / 1단계 = 박(4분) 자리의 베이스·스네어·하이햇·라이드 + 첫 박 크래시 (탐·페달은 뺌)
+//   만든 멜로디 악보: 2단계 = 16분 엇박 뺌·화음은 위 두 음 / 1단계 = 박 자리(또는 긴 음)의 맨 위 음
+//   남긴 음은 다음 남긴 음까지 길게(멜로디는 다음 음까지, 베이스는 그 박·반 마디 끝까지) — 소리가 비지 않게
+const LVC=new WeakMap();
+const lvlKind=r=>r.some(x=>x.m!=null)?'pn':S.created?(S.created.sf.inst==='drum'?'dr':'mel'):'dr';
+const onGrid=(t,g)=>Math.abs(t/g-Math.round(t/g))<1e-6;
+function lvlApply(r){
+  const lv=S.level,c=LVC.get(r);if(c&&c.lv===lv&&c.sl===noteSlots())return c;
+  const sl=noteSlots(),kind=lvlKind(r),keep=new Map();   // 원래 음 → 남길 길이
+  const byT=a=>{const g=new Map();for(const x of a){if(!g.has(x.t))g.set(x.t,[]);g.get(x.t).push(x);}return [...g.entries()].sort((p,q)=>p[0]-q[0]);};
+  const fill=(a,end)=>{const T=[...new Set(a.map(x=>x.t))].sort((p,q)=>p-q);for(const x of a){const nx=T.find(t=>t>x.t+1e-6);keep.set(x,Math.max(x.d||1,Math.min(nx??sl,end?end(x):sl)-x.t));}};
+  if(kind==='pn'){
+    const rh=r.filter(x=>(x.s||0)===0&&x.m!=null),lh=r.filter(x=>(x.s||0)>=1&&x.m!=null),mel=[],acc=[],bas=[];
+    for(const [t,g] of byT(rh)){const top=g.reduce((a,b)=>b.m>a.m?b:a);
+      if(lv>=2||onGrid(t,2)||(top.d||1)>=3)mel.push(top);
+      if(lv>=2&&onGrid(t,4)&&g.length>1){const lo=g.reduce((a,b)=>b.m<a.m?b:a);if(lo!==top)acc.push(lo);}}
+    const span=lv>=2?4:sl/2;
+    for(let a=0;a<sl;a+=span){const g=byT(lh.filter(x=>x.t>=a-1e-6&&x.t<a+span-1e-6))[0];if(g)bas.push(g[1].reduce((p,q)=>q.m<p.m?q:p));}
+    fill(mel);for(const x of acc)keep.set(x,x.d||1);
+    for(const x of bas){const a=Math.floor(x.t/span+1e-6)*span;keep.set(x,Math.max(x.d||1,Math.min(sl,a+span)-x.t));}
+  }else if(kind==='dr'){
+    for(const x of r){if(x.p==null)continue;const k=drumKey(x);
+      if(lv>=2){if(onGrid(x.t,2))keep.set(x,x.d||1);continue;}
+      if(!onGrid(x.t,4))continue;
+      if(['kick','snare','rim','hihat','hhopen','hhhalf','ride'].includes(k)||(k==='crash'&&x.t<1e-6))keep.set(x,x.d||1);}
+  }else{
+    const ms=[];for(const [t,g] of byT(r.filter(x=>x.p!=null))){const srt=g.slice().sort((a,b)=>a.p-b.p);   // p 작을수록 높은 음
+      if(lv>=2){if(onGrid(t,2)||(srt[0].d||1)>=3)ms.push(...srt.slice(0,2));}
+      else if(onGrid(t,4)||(srt[0].d||1)>=4)ms.push(srt[0]);}
+    fill(ms);
+  }
+  const out=r.filter(x=>keep.has(x)).map(x=>keep.get(x)===(x.d||1)?x:{...x,d:keep.get(x)});out.cost=r.cost;
+  const o={lv,sl,out,gone:r.filter(x=>!keep.has(x)&&(x.p!=null||x.m!=null)),n:r.filter(x=>x.p!=null||x.m!=null).length};LVC.set(r,o);return o;
+}
+// 빠진 음을 악보 위에서 흐리게 가림 (머리 자리에 흰 타원) — 만든 악보는 renderSF 위치, 사진·PDF는 읽은 x(cx)·오선 자리(p)
+function lvlDraw(){
+  document.querySelectorAll('.lvlmark').forEach(e=>e.remove());
+  if(S.level>=3||!S.order.length)return;
+  const cr=S.created,seen=new Set();
+  for(let j=0;j<S.order.length;j++){const mi=S.order[j],m=S.measures[mi];if(!m)continue;
+    const sy=S.systems[m.s],q=cr&&cr.meas?cr.meas.find(o=>o.i===mi):null,{gone}=lvlApply(notesAt0(j));
+    for(const x of gone){if(x.p==null)continue;let cx,cy,pg,sp;
+      if(q){cx=q.cs+(x.t+q.xo)*q.sw;cy=q.top+x.p*q.sp/2;pg=q.page;sp=q.sp;}
+      else{if(!sy||x.cx==null)continue;const st=x.m!=null?(sy.staves&&sy.staves[x.s||0])||sy:laneBox(sy,j);cx=x.cx;cy=st.top+x.p*sy.sp/2;pg=sy.page;sp=sy.sp;}
+      const P=S.pages[pg],k=pg+':'+Math.round(cx)+':'+Math.round(cy);if(!P||seen.has(k))continue;seen.add(k);
+      P.svg.append(el('ellipse',{class:'lvlmark',cx,cy,rx:sp*0.82,ry:sp*0.64}));}}
+}
+function lvlCount(){let n=0,k=0;for(let j=0;j<S.order.length;j++){const r=notesAt0(j),o=lvlApply(r);n+=o.n;k+=o.out.length;}return {n,k};}
+function setLevel(v){
+  S.level=Math.max(1,Math.min(3,+v||3));$('#lvlSel').value=S.level;save();NQ.j=null;
+  if(PR&&PR.on)PR.cache=new Map();
+  if(S.pages.length)drawOverlays();if(PR&&PR.on)practGo(PR.j,practFirstK(PR.j,Math.max(0,S.pos-PR.j)));
 }
 // ---------- 61건반 편곡 (사진·PDF 피아노 악보) ----------
 //   61건반(도2~도7)에 맞게 '악보 그림'과 '치는 음'을 같이 바꿈 — 그림에 적힌 대로 치면 사이트가 치는 음과 똑같도록.
@@ -4680,7 +4745,7 @@ const playsDrum=()=>S.created?S.created.sf.inst==='drum':hasReadNotes();
 function updateCreatedUI(){
   const any=!!S.created||hasReadNotes()||hasReadPiano();
   $('#makeBtn').textContent=S.created?'✏️ 이 악보 고치기':'✏️ 악보 만들기';
-  $('#noteSndBtn').classList.toggle('hide',!any);$('#practBtn').classList.toggle('hide',!any);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
+  $('#noteSndBtn').classList.toggle('hide',!any);$('#lvlSel').classList.toggle('hide',!any);$('#lvlSel').value=S.level;$('#practBtn').classList.toggle('hide',!any);$('#noteSndBtn').classList.toggle('on',!!S.noteSound);
   $('#kitNote').textContent=S.created?.sf.inst==='drum'?'재생하면 칠 북·심벌에 불이 들어와요. 눌러서 직접 칠 수도 있어요'
     :hasReadNotes()?'재생하면 악보에서 읽은 북·심벌에 불이 들어와요. 사진 악보는 가끔 틀릴 수 있어요. 눌러서 직접 칠 수도 있어요'
     :'눌러서 직접 칠 수 있어요. 불빛은 드럼 악보(사진·PDF·✏️ 만든 악보)를 재생할 때 나와요';
@@ -5499,6 +5564,9 @@ $('#mkRec').addEventListener('click',()=>mkRecToggle());
 $('#mkMidi').addEventListener('click',midiConnect);
 $('#mkKit').addEventListener('click',()=>setKit(!Kit.on));
 $('#mkPiano').addEventListener('click',()=>setPiano(!Piano.on));
+$('#lvlSel').addEventListener('change',e=>{setLevel(e.target.value);e.target.blur();
+  if(S.level>=3){toast('난이도 3단계 — 원곡 그대로',2200);return;}
+  const c=lvlCount();toast(`난이도 ${S.level}단계 — 음 ${c.n}개 중 ${c.k}개만 쳐요. 빠진 음은 악보에서 흐리게 가렸어요 (소리·불빛·🎯 연습하기도 이 음만)`,4500);});
 $('#noteSndBtn').addEventListener('click',()=>{S.noteSound=!S.noteSound;NQ.j=null;if(!S.noteSound)cancelClicks();updateCreatedUI();
   toast(S.noteSound?'재생할 때 악보의 음표 소리도 들려줘요 (메트로놈 볼륨으로 조절)':'악보 소리를 껐어요',2000);});
 
